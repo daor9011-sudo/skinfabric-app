@@ -1734,6 +1734,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 .nr-ai div{border:1px solid #E3E8F0;border-radius:10px;padding:8px 12px}.nr-ai div:first-child{background:#E9F8F8;border-color:#BFE9E9}
 .nr-ai small{display:block;font-size:8.3px;text-transform:uppercase;letter-spacing:.08em;color:#8794A8;font-weight:700}.nr-ai b{font:800 15px var(--font-d);color:#0B1628}
 .nr-note{font-size:9.5px;color:#5B6B84;margin:0 0 6px}.nr-cont{color:#8794A8;font-size:9px;font-style:italic;margin:4px 0 0}.nr-vacio{color:#8794A8;font-size:10.5px;margin:6px 0}
+.nr-t tr.nr-du td{color:#5B6B84;font-size:9.4px}
 .nr-tot{display:flex;justify-content:space-between;align-items:center;background:#0B1628;color:#fff;border-radius:10px;padding:10px 16px;margin-top:8px;font-size:10px}.nr-tot b{font:800 17px var(--font-d)}
 /* Registro: existencia junto a cada producto de farmacia */
 .a-chip .stk{display:inline-block;margin-left:6px;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#EAF7EE;color:#2E7D4F;white-space:nowrap}
@@ -3447,7 +3448,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-138';
+const APP_VERSION = 'v2026.11.30-139';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -13778,9 +13779,10 @@ async function invDescargarPDF(){
     const rowsA = A.filter(r => r.p !== undefined);
     // Productos y marcas
     const pr = {}, mb = {};
-    rowsA.forEach(r => { const x = pr[r.p] || (pr[r.p] = { n: PRODS[r.p][0], q: 0, i: 0, c: PRODS[r.p][2] }); x.q += r.q; x.i += r.i;
+    rowsA.forEach(r => { const x = pr[r.p] || (pr[r.p] = { n: PRODS[r.p][0], q: 0, i: 0, c: PRODS[r.p][2], vc: 0, costo: 0 }); x.q += r.q; x.i += r.i; if(r.c != null){ x.vc += r.i; x.costo += r.q * r.c; }
       const g = PRODS[r.p][1], z = mb[g] || (mb[g] = { g, i: 0, vc: 0, costo: 0 }); z.i += r.i; if(r.c != null){ z.vc += r.i; z.costo += r.q * r.c; } });
-    const top = Object.values(pr).sort((a, b) => b.i - a.i).slice(0, 10).map(x => ({ ...x, mg: x.c != null ? x.i - x.q * x.c : null }));
+    const top = Object.values(pr).sort((a, b) => b.i - a.i).slice(0, 10).map(x => ({ ...x, mg: x.vc > 0 ? x.vc - x.costo : null }));
+    const atip = Object.values(pr).filter(x => x.vc > 0 && x.costo > x.vc).sort((a, b) => (b.costo - b.vc) - (a.costo - a.vc));
     let marcas = Object.values(mb).sort((a, b) => b.i - a.i);
     if(marcas.length > 7){ const r = marcas.slice(6); marcas = marcas.slice(0, 6).concat([{ g: `Resto (${r.length} marcas)`, i: r.reduce((a, x) => a + x.i, 0), vc: r.reduce((a, x) => a + x.vc, 0), costo: r.reduce((a, x) => a + x.costo, 0) }]); }
     // Por doctor (solo cuando son todos)
@@ -13791,10 +13793,14 @@ async function invDescargarPDF(){
     const stk = STOCK.filter(own), cap = stk.reduce((a, r) => a + costoEx(r), 0), sinC = stk.filter(r => r[3] == null).length;
     const sm = sinMov(30).filter(x => own(x.r)), smV = sm.reduce((a, x) => a + costoEx(x.r), 0);
     const ag = porAgotar().filter(x => own(x.r));
+    const capK = [0, 1].map(k => STOCK.filter(r => r[1] === k).reduce((a, r) => a + costoEx(r), 0)), smK = [0, 1].map(k => sm.filter(x => x.r[1] === k).length), agK = [0, 1].map(k => ag.filter(x => x.r[1] === k).length);
+    // Venta por mes (últimos 3 meses terminando en el elegido)
+    const ix = MONTHS.indexOf(mk), tm = ix < 0 ? [mk] : MONTHS.slice(Math.max(0, ix - 2), ix + 1);
+    const serie = (sc === 'all' ? [0, 1] : [+sc]).map(k => ({ k, nom: DR[k].s, v: tm.map(m => ALLR.filter(r => r.mk === m && r.d <= (m === mk ? last : 31) && r.dr === k).reduce((a, r) => a + r.i, 0)) }));
     // Venta diaria (apilada por doctor cuando son todos)
     const byDay = {}; A.forEach(r => { const x = byDay[r.d] || (byDay[r.d] = [0, 0, 0]); x[r.dr] += r.i; });
     const dias = []; for(let d = 1; d <= last; d++){ const w = new Date(Date.UTC(y, mo - 1, d)).getUTCDay(), x = byDay[d]; if(w === 0 && !x) continue; dias.push({ d, v: x || [0, 0, 0] }); }
-    return { mk, sc, esCur, last, pm, hayPrev, nd, S, S0, top, marcas, porDr, stk, cap, sinC, sm, smV, ag, dias,
+    return { mk, sc, esCur, last, pm, hayPrev, nd, S, S0, top, atip, marcas, porDr, stk, cap, capK, sinC, sm, smK, smV, ag, agK, dias, tm, serie,
       nom: sc === 'all' ? 'Todos los doctores' : DR[+sc].n, corto: sc === 'all' ? 'Todos' : DR[+sc].s };
   }
   function flTexto(D){
@@ -13820,53 +13826,107 @@ async function invDescargarPDF(){
       ? `<div class="nr-hd s"><div><div class="br">Flash report de rentabilidad · Skin Fabric · ${E(D.nom)}</div><h1>${t1}</h1></div><div class="dt"><strong>${E(per)}</strong>${cut}</div></div>`
       : `<div class="nr-hd"><div><div class="br">Skin Fabric · Farmacia · ${E(D.nom)}</div><h1>Flash report de <b>rentabilidad</b></h1></div><div class="dt"><strong>${E(per)}</strong>${cut} · generado ${gen}</div></div>`;
     const sec = (t, s) => `<h2 class="nr-h2">${t}${s ? ` <small>${s}</small>` : ''}</h2>`, vacio = t => `<p class="nr-vacio">${t}</p>`;
-    const NAVY = '#1B3A6B', TEAL = '#2ABFBF', GR = '#A9B4C4';
+    const NAVY = '#1B3A6B', TEAL = '#2ABFBF', GR = '#A9B4C4', RED = '#B91C1C', ORA = '#E0703F', PAL = ['#1B3A6B', '#2ABFBF', '#7D3C98', '#E0703F', '#4F8FD8', '#8794A8', '#C9A227'];
+    const kf = v => v >= 1000 ? '$' + (v / 1000).toFixed(v >= 100000 ? 0 : 1) + 'k' : '$' + Math.round(v);
+    const colMg = r => r >= 50 ? TEAL : r >= 40 ? '#E7B04A' : ORA;
+    const todos = D.sc === 'all';
     // Gráfica de venta diaria
     const chart = (() => { const n = D.dias.length; if(!n) return vacio('Sin ventas en el periodo.');
-      const tots = D.dias.map(x => x.v[0] + x.v[1] + x.v[2]), W = 560, H = 190, pl2 = 44, pb = 24, mxv = Math.max(...tots) * 1.15 || 1, bw = (W - pl2 - 10) / n, y = v => H - pb - v / mxv * (H - pb - 12); let o = '';
-      for(let i = 0; i < 5; i++){ const v = mxv / 4 * i, yy = y(v); o += `<line x1="${pl2}" x2="${W - 6}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="#E5E7EB"/><text x="${pl2 - 6}" y="${(yy + 3).toFixed(1)}" text-anchor="end" class="cx">${v ? '$' + (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : Math.round(v)) : '0'}</text>`; }
-      const paso = n > 40 ? 14 : n > 20 ? 4 : n > 10 ? 2 : 1, cols = [NAVY, TEAL, GR];
-      D.dias.forEach((x, i) => { const bx = pl2 + i * bw + Math.min(2, bw * .15), w = Math.max(1, bw - Math.min(4, bw * .3)); let acc = 0;
-        [0, 1, 2].forEach(k => { const v = x.v[k]; if(v <= 0) return; const y1 = y(acc + v), y2 = y(acc); o += `<rect x="${bx.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${(y2 - y1).toFixed(1)}" fill="${D.sc === 'all' ? cols[k] : (D.sc === '0' ? NAVY : TEAL)}"/>`; acc += v; });
-        if(i % paso === 0) o += `<text x="${(bx + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="cx">${x.d}</text>`; });
-      const avg = tots.reduce((a, v) => a + v, 0) / n, ya = y(avg);
-      if(avg > 0) o += `<line x1="${pl2}" x2="${W - 6}" y1="${ya.toFixed(1)}" y2="${ya.toFixed(1)}" stroke="#E0703F" stroke-width="1.5" stroke-dasharray="5 3"/><text x="${W - 8}" y="${(ya - 4).toFixed(1)}" text-anchor="end" class="cl2" stroke="#fff" stroke-width="3" paint-order="stroke">promedio ${mx(avg)}/día</text>`;
-      return `<svg viewBox="0 0 ${W} ${H}" class="nr-ch">${o}<line x1="${pl2}" x2="${W - 6}" y1="${H - pb}" y2="${H - pb}" stroke="#334155"/></svg>`; })();
+      const tots = D.dias.map(x => x.v[0] + x.v[1] + x.v[2]), W = 380, H = 118, pl2 = 36, pb = 18, mxv = Math.max(...tots) * 1.15 || 1, bw = (W - pl2 - 6) / n, y = v => H - pb - v / mxv * (H - pb - 12); let o = '';
+      for(let i = 0; i < 5; i++){ const v = mxv / 4 * i, yy = y(v); o += `<line x1="${pl2}" x2="${W - 4}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="#E5E7EB"/><text x="${pl2 - 4}" y="${(yy + 3).toFixed(1)}" text-anchor="end" class="cx">${v ? kf(v) : '0'}</text>`; }
+      const paso = n > 40 ? 14 : n > 20 ? 3 : n > 10 ? 2 : 1, cols = [NAVY, TEAL, GR];
+      D.dias.forEach((x, i) => { const bx = pl2 + i * bw + Math.min(1.2, bw * .15), w = Math.max(1, bw - Math.min(2.4, bw * .3)); let acc = 0;
+        [0, 1, 2].forEach(k => { const v = x.v[k]; if(v <= 0) return; const y1 = y(acc + v), y2 = y(acc); o += `<rect x="${bx.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${(y2 - y1).toFixed(1)}" rx="1.5" fill="${todos ? cols[k] : (D.sc === '0' ? NAVY : TEAL)}"/>`; acc += v; });
+        if(i % paso === 0) o += `<text x="${(bx + w / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" class="cx">${x.d}</text>`; });
+      const avg = tots.reduce((a, v) => a + v, 0) / n, ya = y(avg), im = tots.indexOf(Math.max(...tots));
+      if(avg > 0) o += `<line x1="${pl2}" x2="${W - 4}" y1="${ya.toFixed(1)}" y2="${ya.toFixed(1)}" stroke="${ORA}" stroke-width="1.5" stroke-dasharray="5 3"/><text x="${W - 6}" y="${(ya - 4).toFixed(1)}" text-anchor="end" class="cl2" stroke="#fff" stroke-width="3" paint-order="stroke">promedio ${kf(avg)}/día</text>`;
+      if(tots[im] > 0) o += `<text x="${(pl2 + im * bw + bw / 2).toFixed(1)}" y="${(y(tots[im]) - 4).toFixed(1)}" text-anchor="middle" class="cv" stroke="#fff" stroke-width="3" paint-order="stroke">${kf(tots[im])}</text>`;
+      return `<svg viewBox="0 0 ${W} ${H}" class="nr-ch">${o}<line x1="${pl2}" x2="${W - 4}" y1="${H - pb}" y2="${H - pb}" stroke="#334155"/></svg>`; })();
+    // Del ingreso al margen (cascada)
+    const atipC = D.atip.reduce((a, x) => a + x.costo, 0), atipV = D.atip.reduce((a, x) => a + x.vc, 0);
+    const cascada = (() => { if(D.nd || S.costo == null || S.ing <= 0) return vacio('Sin costos para armar la cascada.');
+      const st = [{ l: 'Venta', a: 0, b: S.ing, c: NAVY, t: mx(S.ing) }]; let run = S.ing;
+      if(S.sin > 0){ st.push({ l: 'Sin costo', a: run - S.sin, b: run, c: GR, t: '-' + mx(S.sin) }); run -= S.sin; }
+      st.push({ l: 'Costo', a: run - (S.costo - atipC), b: run, c: ORA, t: '-' + mx(S.costo - atipC) }); run -= S.costo - atipC;
+      if(atipC > 0){ st.push({ l: 'A revisar', a: run - atipC, b: run, c: RED, t: '-' + mx(atipC) }); run -= atipC; }
+      st.push({ l: 'Margen', a: 0, b: Math.max(0, S.gan), c: TEAL, t: mx(S.gan) });
+      st.forEach(z => { z.a = Math.max(0, z.a); z.b = Math.max(0, z.b); });
+      const W = 380, H = 118, pb = 22, pt = 18, mxv = S.ing * 1.05, y = v => H - pb - (H - pb - pt) * v / mxv, slot = (W - 12) / st.length, bw = slot * .68; let o = '';
+      st.forEach((s, i) => { const x = 6 + i * slot + (slot - bw) / 2;
+        o += `<rect x="${x.toFixed(1)}" y="${y(s.b).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y(s.a) - y(s.b)).toFixed(1)}" rx="3" fill="${s.c}"/><text x="${(x + bw / 2).toFixed(1)}" y="${(y(s.b) - 5).toFixed(1)}" text-anchor="middle" class="cv" style="font-size:${st.length > 4 ? 9.5 : 10.5}px">${s.t}</text><text x="${(x + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="cx">${s.l}</text>`;
+        if(i < st.length - 1){ const ly = y(i === 0 ? S.ing : st[i].a); o += `<line x1="${(x + bw).toFixed(1)}" x2="${(x + slot).toFixed(1)}" y1="${ly.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="#8794A8" stroke-dasharray="3 3"/>`; } });
+      return `<svg viewBox="0 0 ${W} ${H}" class="nr-ch">${o}<line x1="4" x2="${W - 4}" y1="${y(0)}" y2="${y(0)}" stroke="#334155"/></svg>`; })();
+    // Venta por mes (y por doctor)
+    const tendencia = (() => { const ser = D.serie; if(!ser.length || !D.tm.length) return vacio('Sin historial.');
+      const mxd = Math.max(1, ...ser.flatMap(s => s.v)), p10 = Math.pow(10, Math.floor(Math.log10(mxd))), top = ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(f => f * p10).find(v => v >= mxd * 1.08)),
+        W = 380, H = 118, pl2 = 36, pb = 20, pt = 18, y = v => H - pb - (H - pb - pt) * v / top, g = (W - pl2) / D.tm.length, cols = [NAVY, TEAL], ns = ser.length; let o = '';
+      [0, top / 2, top].forEach(t => { o += `<line x1="${pl2}" x2="${W - 4}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="#E5E7EB"/><text x="${pl2 - 4}" y="${(y(t) + 3).toFixed(1)}" text-anchor="end" class="cx">${t ? kf(t) : '0'}</text>`; });
+      D.tm.forEach((m, i) => { const w = Math.min(g * (ns > 1 ? .31 : .42), 46), x0 = pl2 + i * g + (g - (w * ns + 4 * (ns - 1))) / 2;
+        ser.forEach((s, j) => { const v = s.v[i], x = x0 + j * (w + 4); o += `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0, y(0) - y(v)).toFixed(1)}" rx="2" fill="${todos ? cols[j] : (+D.sc === 0 ? NAVY : TEAL)}"/><text x="${(x + w / 2).toFixed(1)}" y="${(y(v) - 4).toFixed(1)}" text-anchor="middle" class="cv" style="font-size:9.5px">${kf(v)}</text>`; });
+        o += `<text x="${(pl2 + i * g + g / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" class="cx">${mCor(m)}${m === D.mk && D.esCur ? ' (al ' + D.last + ')' : ''}</text>`; });
+      return `<svg viewBox="0 0 ${W} ${H}" class="nr-ch">${o}<line x1="${pl2}" x2="${W - 4}" y1="${y(0)}" y2="${y(0)}" stroke="#334155"/></svg>`; })();
     const mxM = Math.max(1, ...D.marcas.map(x => x.i)), totM = D.marcas.reduce((a, x) => a + x.i, 0) || 1, mxT = D.top[0]?.i || 1;
+    const dona = (() => { if(!D.marcas.length) return ''; const R = 44, CC = 2 * Math.PI * R; let a = 0, o = '';
+      D.marcas.forEach((m, i) => { const f = m.i / totM; o += `<circle cx="64" cy="64" r="${R}" fill="none" stroke="${PAL[i % 7]}" stroke-width="22" stroke-dasharray="${(CC * f).toFixed(2)} ${CC.toFixed(2)}" stroke-dashoffset="${(-CC * a).toFixed(2)}" transform="rotate(-90 64 64)"/>`; a += f; });
+      return `<svg viewBox="0 0 128 128">${o}<text x="64" y="62" text-anchor="middle" class="dt">${mx(totM)}</text><text x="64" y="77" text-anchor="middle" class="ds">venta</text></svg>`; })();
+    const mgM = D.marcas.filter(x => x.vc > 0);
+    const mx10 = D.top.reduce((a, x) => a + x.i, 0), best = D.dias.reduce((b, x) => { const t = x.v[0] + x.v[1] + x.v[2]; return t > b.t ? { d: x.d, t } : b; }, { d: 0, t: 0 });
+    const mpSin = atipC > 0 && S.vc - atipV > 0 ? ((S.vc - atipV) - (S.costo - atipC)) / (S.vc - atipV) * 100 : null;
+    const nAt = D.atip.length, nmAt = nAt === 1 ? `<b>${E(D.atip[0].n)}</b>` : `los <b>${nAt} productos</b>`;
     const bullets = [
-      D.top[0] ? `El producto líder es <b>${E(D.top[0].n)}</b> (${mx(D.top[0].i)}, ${pc(S.ing ? D.top[0].i / S.ing * 100 : 0)} de la venta).` : '',
-      D.marcas[0] ? `<b>${E(D.marcas[0].g)}</b> es la marca que más vende (${Math.round(D.marcas[0].i / totM * 100)}% de lo que tiene producto ligado).` : '',
-      !D.nd && S.sin > 0 ? `<b>${mx(S.sin)}</b> de la venta no tiene costo capturado y no suma a la ganancia.` : '',
-      D.sm.length ? `<b>${D.sm.length} ${pl(D.sm.length, 'producto')}</b> sin venta en 30 días (${mx(D.smV)} a costo) — Anexo.` : 'No hay productos detenidos de más de 30 días.',
-      D.ag.length ? `<b>${D.ag.length} ${pl(D.ag.length, 'producto')}</b> por agotarse en 15 días o menos — Anexo.` : 'Ningún producto por agotarse en 15 días.',
+      best.t > 0 ? `El <b>${best.d} de ${E(lcMes(D.mk))}</b> fue el mejor día: ${mx(best.t)}${todos ? ' entre los dos' : ''}.` : '',
+      D.marcas[0] ? `<b>${E(D.marcas[0].g)}</b> ${D.marcas[0].g.startsWith('Resto') ? 'suman' : 'es la marca que más vende,'} el ${Math.round(D.marcas[0].i / totM * 100)}% de la venta con producto ligado${D.top[0] ? `; el producto líder es <b>${E(D.top[0].n)}</b>` : ''}.` : '',
+      D.top.length > 1 && S.ing ? `Los ${D.top.length} productos líderes concentran el <b>${Math.round(mx10 / S.ing * 100)}%</b> de la venta.` : '',
+      mpSin != null ? `Sin ${nmAt} (costo por revisar) el margen subiría a <b>${Math.round(mpSin)}%</b>.` : '',
+      !D.nd && S.sin > 0 ? `<b>${mx(S.sin)}</b> de la venta no tiene costo capturado y no suma al margen.` : '',
     ].filter(Boolean);
-    const lead = `${E(D.nom)} vendió <b>${mx(S.ing)}</b> en ${E(lcMes(D.mk))} (${cut})${S0 && S0.ing > 0 ? `, ${S.ing >= S0.ing ? '▲' : '▼'} ${Math.abs(pct(S.ing, S0.ing)).toFixed(1)}% contra ${vsTxt}` : ''}${D.nd ? '. Este mes solo tiene ventas sin producto ligado, así que no se puede costear.' : `, con una ganancia real de <b>${mx(S.gan)}</b>${S.mp != null ? ` (margen ${pc(S.mp)})` : ''}`}.`;
-    const filaDr = x => `<tr><td>${E(x.nom)}</td><td class="num">${mx(x.s.ing)}</td><td class="num">${Math.round(S.ing ? x.s.ing / S.ing * 100 : 0)}%</td><td class="num">${x.s.gan == null ? 'n/d' : mx(x.s.gan)}</td><td class="num">${x.s.mp == null ? 'n/d' : pc(x.s.mp)}</td><td class="num">${x.prev > 0 ? `${x.s.ing >= x.prev ? '▲' : '▼'} ${Math.abs(pct(x.s.ing, x.prev)).toFixed(1)}%` : '—'}</td></tr>`;
+    const lead = `${E(D.nom)} vendió <b>${mx(S.ing)}</b> en ${E(lcMes(D.mk))} (${cut})${S0 && S0.ing > 0 ? `, ${S.ing >= S0.ing ? '▲' : '▼'} ${Math.abs(pct(S.ing, S0.ing)).toFixed(0)}% contra ${vsTxt} (${mx(S0.ing)})` : ''}${D.nd ? '. Este mes solo tiene ventas sin producto ligado, así que no se puede costear.' : `. El margen bruto fue de <b>${mx(S.gan)}</b>${S.mp != null ? ` (${Math.round(S.mp)}% sobre venta)` : ''}`}.${todos && D.porDr.length > 1 && S.ing > 0 ? ` ${E(D.porDr[0].nom)} aporta el ${Math.round(D.porDr[0].s.ing / S.ing * 100)}% de la venta y ${E(D.porDr[1].nom)} el ${Math.round(D.porDr[1].s.ing / S.ing * 100)}%.` : ''}`;
+    const du = (x, a, b) => `<tr class="nr-du"><td>&nbsp;&nbsp;↳ ${E(x.nom)}</td><td class="num"><b>${a}</b></td><td class="num">${b}</td></tr>`;
+    const drs = todos ? D.porDr.filter(x => x.k < 2) : [];
     const ind = [
-      ['Venta', mx(S.ing), dlt(S.ing, S0 ? S0.ing : 0) || `${S.q} pzas`],
-      ['Piezas vendidas', `${S.q}`, S0 ? dlt(S.q, S0.q) : ''],
-      ['Costo del producto', D.nd ? 'n/d' : mx(S.costo), D.nd ? 'sin producto ligado' : 'último costo conocido'],
-      ['Ganancia real', D.nd ? 'n/d' : mx(S.gan), D.nd ? '' : (S0 && S0.gan != null ? dlt(S.gan, S0.gan) : '')],
-      ['Margen', S.mp == null ? 'n/d' : pc(S.mp), S0 && S0.mp != null ? `${pc(S0.mp)} en ${vsTxt}` : 'sobre lo costeado'],
-      ['Capital en inventario', mx(D.cap), `${D.stk.length} productos · a costo${D.sinC ? ` · ${D.sinC} sin costo` : ''}`],
+      `<tr><td>Venta de farmacia</td><td class="num"><b>${mx(S.ing)}</b></td><td class="num">${dlt(S.ing, S0 ? S0.ing : 0) || S.q + ' pzas'}</td></tr>`,
+      ...drs.map(x => du(x, mx(x.s.ing), `${Math.round(S.ing ? x.s.ing / S.ing * 100 : 0)}% · ${x.s.q} pzas`)),
+      `<tr><td>Piezas vendidas</td><td class="num"><b>${S.q}</b></td><td class="num">${S0 ? dlt(S.q, S0.q) : ''}</td></tr>`,
+      `<tr><td>Costo de lo vendido</td><td class="num"><b>${D.nd ? 'n/d' : mx(S.costo)}</b></td><td class="num">${D.nd ? 'sin producto ligado' : 'último costo, sin IVA'}</td></tr>`,
+      `<tr><td>Margen bruto</td><td class="num"><b>${D.nd ? 'n/d' : mx(S.gan)}</b></td><td class="num">${S.mp == null ? '' : Math.round(S.mp) + '% sobre venta' + (S0 && S0.mp != null ? ` · ${Math.round(S0.mp)}% en ${vsTxt}` : '')}</td></tr>`,
+      ...drs.map(x => du(x, x.s.gan == null ? 'n/d' : mx(x.s.gan), x.s.mp == null ? '' : `${Math.round(x.s.mp)}% sobre venta`)),
+      `<tr><td>Capital en inventario</td><td class="num"><b>${mx(D.cap)}</b></td><td class="num">${todos ? drs.map(x => `${E(x.nom)} ${mx(D.capK[x.k])}`).join(' · ') : `${D.stk.length} productos · a costo`}${D.sinC ? ` · ${D.sinC} sin costo` : ''}</td></tr>`,
     ];
+    const rep = (a, b) => todos ? `${E(DR[0].s)} ${a} · ${E(DR[1].s)} ${b}` : '';
+    const tile = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
+    const t4 = mpSin != null ? tile('Margen sin costo atípico', `${mx((S.vc - atipV) - (S.costo - atipC))} · ${Math.round(mpSin)}%`) : (S0 && S0.ing > 0 ? tile('Contra ' + vsTxt, `<span class="${S.ing >= S0.ing ? '' : 'warn'}">${S.ing >= S0.ing ? '▲' : '▼'} ${Math.abs(pct(S.ing, S0.ing)).toFixed(0)}%</span>`) : tile('Costos por revisar', '0'));
     const pag1 = `${hd()}<div class="nr-bd">
+      <div class="nr-ai" style="grid-template-columns:repeat(4,1fr);margin:0">${tile('Venta', mx(S.ing))}${tile('Costo', D.nd ? 'n/d' : mx(S.costo))}${tile('Margen bruto', D.nd ? 'n/d' : `${mx(S.gan)}${S.mp != null ? ' · ' + Math.round(S.mp) + '%' : ''}`)}${t4}</div>
       <div class="nr-g2" style="grid-template-columns:1fr 1.15fr"><div>${sec('Resumen ejecutivo')}<p class="nr-lead">${lead}</p><ul class="nr-bul">${bullets.map(b => `<li>${b}</li>`).join('')}</ul></div>
-       <div>${sec('Indicadores')}<table class="nr-t"><thead><tr><th>Indicador</th><th class="num">Valor</th><th class="num">Detalle</th></tr></thead><tbody>${ind.map(r => `<tr><td>${r[0]}</td><td class="num"><b>${r[1]}</b></td><td class="num">${r[2] || ''}</td></tr>`).join('')}</tbody></table></div></div>
-      ${D.sc === 'all' ? `<div>${sec('Por doctor', 'cada venta cuenta para el doctor registrado')}<table class="nr-t"><thead><tr><th>Doctor</th><th class="num">Venta</th><th class="num">% de la venta</th><th class="num">Ganancia real</th><th class="num">Margen</th><th class="num">Cambio${vsTxt ? ' vs ' + vsTxt : ''}</th></tr></thead><tbody>${D.porDr.map(filaDr).join('')}</tbody></table></div>` : ''}
-      <div class="nr-g2"><div>${sec('Top 10 productos', 'por venta del periodo')}${D.top.map((x, i) => `<div class="nr-tp"><span class="r">${i + 1}</span><span class="n">${E(x.n)}</span><div class="t"><i style="width:${(x.i / mxT * 100).toFixed(0)}%"></i></div><span class="q">${x.q} pz</span><b>${mx(x.i)}</b></div>`).join('') || vacio('Sin ventas con producto ligado en el periodo.')}</div>
-       <div>${sec('Marcas', 'venta del periodo')}${D.marcas.map(x => `<div class="nr-hb"><span>${E(x.g)}</span><div><i style="width:${(x.i / mxM * 100).toFixed(1)}%"></i></div><b>${mx(x.i)}</b><em>${Math.round(x.i / totM * 100)}%</em></div>`).join('') || vacio('Sin ventas con producto ligado en el periodo.')}</div></div>
-      <div>${sec('Venta diaria', D.sc === 'all' ? 'pesos por día · azul ' + E(DR[0].s) + ' · turquesa ' + E(DR[1].s) : 'pesos por día')}${chart}</div>
+       <div>${sec('Indicadores')}<table class="nr-t"><thead><tr><th>Indicador</th><th class="num">Valor</th><th class="num">Detalle</th></tr></thead><tbody>${ind.join('')}</tbody></table></div></div>
+      <div>${sec('Pendientes', 'el detalle completo va en los anexos')}<div class="nr-al">
+       <div class="nr-a w"><b>${D.sm.length}</b><div><strong>${pl(D.sm.length, 'Producto')} sin movimiento</strong><br>${todos ? rep(D.smK[0], D.smK[1]) : mx(D.smV)} · <u>Anexo B</u></div></div>
+       <div class="nr-a o"><b>${D.ag.length}</b><div><strong>${pl(D.ag.length, 'Producto')} por agotarse</strong><br>${todos ? rep(D.agK[0], D.agK[1]) : '≤ 15 días de cobertura'} · <u>Anexo C</u></div></div>
+       <div class="nr-a r"><b>${nAt}</b><div><strong>${pl(nAt, 'Costo')} por revisar</strong><br>${nAt ? E(D.atip[0].n) + (nAt > 1 ? ` y ${nAt - 1} más` : '') : 'ninguno'} · <u>Anexo A</u></div></div></div></div>
+      <div class="nr-g2"><div>${sec('Marcas más vendidas', 'venta del periodo')}${D.marcas.length ? `<div class="nr-dv">${dona}<div>${D.marcas.map((x, i) => `<div class="nr-dl"><i style="background:${PAL[i % 7]}"></i><span>${E(x.g)}</span><b>${Math.round(x.i / totM * 100)}%</b><em>${mx(x.i)}</em></div>`).join('')}</div></div>` : vacio('Sin ventas con producto ligado en el periodo.')}</div>
+       <div>${sec('Top 10 productos más vendidos', 'venta del periodo')}${D.top.map((x, i) => `<div class="nr-tp"><span class="r">${i + 1}</span><span class="n">${E(x.n)}</span><div class="t"><i style="width:${(x.i / mxT * 100).toFixed(0)}%"></i></div><span class="q">${x.q} pz</span><b>${mx(x.i)}</b></div>`).join('') || vacio('Sin ventas con producto ligado en el periodo.')}</div></div>
+      <div class="nr-g2"><div>${sec('Venta diaria de farmacia', todos ? 'azul ' + E(DR[0].s) + ' · turquesa ' + E(DR[1].s) : 'pesos por día')}${chart}</div><div>${sec('Del ingreso al margen', 'pesos')}${cascada}</div></div>
+      <div class="nr-g2"><div>${sec('Margen por marca', '% sobre venta')}${mgM.map(x => { const r = (x.vc - x.costo) / x.vc * 100; return `<div class="nr-hb"><span>${E(x.g)}</span><div><i style="width:${Math.max(0, Math.min(100, r)).toFixed(0)}%;background:${colMg(r)}"></i></div><b>${mx(x.vc - x.costo)}</b><em>${Math.round(r)}%</em></div>`; }).join('') || vacio('Sin costos para calcular el margen.')}</div>
+       <div>${sec('Venta por mes' + (todos ? ' y doctor' : ''), D.tm.length + ' ' + pl(D.tm.length, 'mes', 'meses'))}${tendencia}</div></div>
     </div>`;
     const tAnexo = (titulo, head, filas, vac) => `${sec(titulo)}${filas.length ? `<table class="nr-t"><thead>${head}</thead><tbody>${filas.join('')}</tbody></table>` : vacio(vac)}`;
+    const filaP = x => { const mg = x.vc > 0 ? x.vc - x.costo : null, r = mg != null ? mg / x.vc * 100 : null;
+      return `<tr><td>${E(x.n)}</td><td class="num">${x.q}</td><td class="num">${mx(x.i)}</td><td class="num">${x.vc > 0 ? mx(x.costo) : '—'}</td><td class="num ${mg != null && mg < 0 ? 'neg' : ''}">${mg != null ? mx(mg) : '—'}</td><td class="num ${r == null ? '' : r < 0 ? 'neg' : r < 40 ? 'warn' : ''}">${r != null ? Math.round(r) + '%' : '—'}</td></tr>`; };
+    const mgTop = D.top.reduce((a, x) => a + (x.vc > 0 ? x.vc - x.costo : 0), 0);
+    const anexoA = `${hd('Anexo A · Rentabilidad por producto', true)}<div class="nr-bd ax">
+      <div class="nr-ai">${tile('Productos mostrados', D.top.length)}${tile('Venta', mx(mx10))}${tile('Margen', mx(mgTop))}${tile('Costos por revisar', `<span class="${nAt ? 'neg' : ''}">${nAt}</span>`)}</div>
+      <p class="nr-note">Los 10 productos con más venta del periodo. Costo = último costo registrado, sin IVA. En rojo, productos cuyo costo supera a la venta: posible costo de paquete capturado como costo por pieza (por confirmar).</p>
+      ${tAnexo('Top 10 por venta', '<tr><th>Producto</th><th class="num">Pzas</th><th class="num">Venta</th><th class="num">Costo</th><th class="num">Margen</th><th class="num">%</th></tr>', D.top.map(filaP), 'Sin ventas con producto ligado en el periodo.')}
+      ${nAt ? tAnexo('Costos por revisar', '<tr><th>Producto</th><th class="num">Pzas</th><th class="num">Venta</th><th class="num">Costo</th><th class="num">Margen</th><th class="num">%</th></tr>', D.atip.map(filaP), '') : ''}
+      <div class="nr-tot"><span>Margen de estos ${D.top.length} productos · ${D.top.reduce((a, x) => a + x.q, 0)} pzas</span><b>${mx(mgTop)}</b></div></div>`;
     const dd = x => x.dd == null ? 'sin ventas' : x.dd + ' d';
-    const anexo = `${hd('Anexo · Inventario por atender', true)}<div class="nr-bd ax">
+    const anexo = `${hd('Anexos B y C · Inventario por atender', true)}<div class="nr-bd ax">
       <div class="nr-ai"><div><small>Productos en stock</small><b>${D.stk.length}</b></div><div><small>Capital a costo</small><b>${mx(D.cap)}</b></div><div><small>Sin movimiento 30 d</small><b>${D.sm.length} · ${mx(D.smV)}</b></div><div><small>Por agotarse</small><b>${D.ag.length}</b></div></div>
-      ${tAnexo('Sin movimiento en 30 días', '<tr><th>Producto</th><th class="num">Pzas</th><th class="num">Costo unit.</th><th class="num">Capital</th><th class="num">Última venta</th></tr>', D.sm.slice(0, 20).map(x => `<tr><td>${E(x.r[0])}</td><td class="num">${x.r[2]}</td><td class="num">${x.r[3] != null ? mx2(x.r[3]) : '—'}</td><td class="num">${x.r[3] != null ? mx(costoEx(x.r)) : 'sin costo'}</td><td class="num">${dd(x)}</td></tr>`), 'Todo lo que hay en stock tuvo venta en los últimos 30 días.')}
+      ${tAnexo('B · Sin movimiento en 30 días', '<tr><th>Producto</th><th class="num">Pzas</th><th class="num">Costo unit.</th><th class="num">Capital</th><th class="num">Última venta</th></tr>', D.sm.slice(0, 20).map(x => `<tr><td>${E(x.r[0])}</td><td class="num">${x.r[2]}</td><td class="num">${x.r[3] != null ? mx2(x.r[3]) : '—'}</td><td class="num">${x.r[3] != null ? mx(costoEx(x.r)) : 'sin costo'}</td><td class="num">${dd(x)}</td></tr>`), 'Todo lo que hay en stock tuvo venta en los últimos 30 días.')}
       ${D.sm.length > 20 ? `<p class="nr-cont">Se muestran los 20 de mayor capital de ${D.sm.length}.</p>` : ''}
-      ${tAnexo('Por agotarse', '<tr><th>Producto</th><th class="num">Hay</th><th class="num">Ritmo (pzas/día)</th><th class="num">Cobertura</th></tr>', D.ag.slice(0, 20).map(x => `<tr><td>${E(x.r[0])}</td><td class="num ${x.r[2] <= 0 ? 'neg' : ''}">${x.r[2]}</td><td class="num">${x.ritmo.toFixed(2)}</td><td class="num ${x.cob <= 7 ? 'neg' : 'warn'}">${x.r[2] <= 0 ? 'agotado' : Math.round(x.cob) + ' d'}</td></tr>`), 'Nada por agotarse en los próximos 15 días.')}
+      ${tAnexo('C · Por agotarse', '<tr><th>Producto</th><th class="num">Hay</th><th class="num">Ritmo (pzas/día)</th><th class="num">Cobertura</th></tr>', D.ag.slice(0, 20).map(x => `<tr><td>${E(x.r[0])}</td><td class="num ${x.r[2] <= 0 ? 'neg' : ''}">${x.r[2]}</td><td class="num">${x.ritmo.toFixed(2)}</td><td class="num ${x.cob <= 7 ? 'neg' : 'warn'}">${x.r[2] <= 0 ? 'agotado' : Math.round(x.cob) + ' d'}</td></tr>`), 'Nada por agotarse en los próximos 15 días.')}
       <p class="nr-note">Cobertura = existencia ÷ ritmo de venta de los últimos 30 días. El capital solo suma productos con costo capturado.</p></div>`;
-    return [pag1, anexo];
+    return [pag1, anexoA, anexo];
   }
   function flRender(){
     const p = $('fl-p'), d = $('fl-d');
