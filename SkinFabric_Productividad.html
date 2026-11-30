@@ -2707,6 +2707,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
     <button type="button" class="prm-tab-btn" role="tab" data-t="sm">🧊 Sin movimiento <em class="am" id="rt-cntSm"></em></button>
     <button type="button" class="prm-tab-btn" role="tab" data-t="ag">⚠️ Por agotarse <em class="rd" id="rt-cntAg"></em></button>
     <button type="button" class="prm-tab-btn" role="tab" data-t="doc">👨‍⚕️ Por doctor</button>
+    <button type="button" class="prm-tab-btn" role="tab" data-t="flash">⚡ Flash report</button>
   </div>
   <p class="costo-n">El costo es una estimación con el último costo conocido de cada producto. Marcas y productos salen de la venta registrada.</p>
 
@@ -2812,6 +2813,17 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
         <tbody id="rt-tbag"></tbody></table></div>
     </div>
     <p class="nota">Cobertura = existencia ÷ ritmo de ventas de los últimos 30 días. Existencia en cero o negativa significa que se vendió sin stock registrado: conviene revisar el conteo.</p>
+  </section>
+
+  <!-- ═════ FLASH REPORT ═════ -->
+  <section class="pane" id="rt-pane-flash" hidden>
+    <div class="fr-top">
+      <select id="rt-fl-p" aria-label="Periodo"></select>
+      <select id="rt-fl-d" aria-label="Doctor"></select>
+      <div class="r"><button type="button" class="btn-sm btn-outline" id="rt-fl-wa">💬 Copiar para WhatsApp</button><button type="button" class="btn-sm" id="rt-fl-pdf" style="background:var(--navy);border-color:var(--navy);color:#fff">⬇ Descargar PDF</button></div>
+    </div>
+    <p class="iv-hint">Elige el mes y el doctor (o todos) y el PDF se descarga directo, sin vista previa. Cada venta cuenta para el doctor registrado en la venta. El costo es el último costo conocido de cada producto, sin IVA.</p>
+    <div class="fx-doc" id="rt-fx" style="display:none"></div>
   </section>
 
   <!-- ═════ POR DOCTOR ═════ -->
@@ -3435,7 +3447,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-137';
+const APP_VERSION = 'v2026.11.30-138';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -13753,14 +13765,171 @@ async function invDescargarPDF(){
     $('docNote').textContent = `Cada venta cuenta para el doctor registrado en la venta${otros ? ` (las ventas de otras personas, ${mx(otros)} en el periodo, no se grafican por separado pero sí suman en el total)` : ''}. Las compras no se separan por doctor: en Gastos no se indica de quién es cada compra.${NOPROD.size ? ' ' + [...NOPROD].map(mLab).join(' y ') + ' solo tiene ventas por doctor, sin producto ligado.' : ''}`;
   }
 
+  /* ═══ Flash report de rentabilidad (por mes y por doctor) ═══ */
+  let FLP = '', FLD = 'all';
+  function flDatos(){
+    const mk = FLP, sc = FLD, inSc = r => sc === 'all' || r.dr === +sc;
+    const y = +mk.slice(0, 4), mo = +mk.slice(5, 7), esCur = mk === CURM, last = esCur ? HD : new Date(y, mo, 0).getDate();
+    const pm = prevMk(mk), hayPrev = MONTHS.includes(pm), nd = NOPROD.has(mk), ndPrev = hayPrev && NOPROD.has(pm);
+    const A = ALLR.filter(r => r.mk === mk && r.d <= last && inSc(r)), B = hayPrev ? ALLR.filter(r => r.mk === pm && r.d <= last && inSc(r)) : [];
+    const stat = (rows, sinCosto) => { const ing = rows.reduce((a, r) => a + r.i, 0), q = rows.reduce((a, r) => a + r.q, 0), C = rows.filter(r => r.p !== undefined && r.c != null), cI = C.reduce((a, r) => a + r.i, 0), cC = C.reduce((a, r) => a + r.q * r.c, 0);
+      return { ing, q, vc: cI, costo: sinCosto ? null : cC, gan: sinCosto ? null : cI - cC, mp: !sinCosto && cI ? (cI - cC) / cI * 100 : null, sin: ing - cI }; };
+    const S = stat(A, nd), S0 = hayPrev ? stat(B, ndPrev) : null;
+    const rowsA = A.filter(r => r.p !== undefined);
+    // Productos y marcas
+    const pr = {}, mb = {};
+    rowsA.forEach(r => { const x = pr[r.p] || (pr[r.p] = { n: PRODS[r.p][0], q: 0, i: 0, c: PRODS[r.p][2] }); x.q += r.q; x.i += r.i;
+      const g = PRODS[r.p][1], z = mb[g] || (mb[g] = { g, i: 0, vc: 0, costo: 0 }); z.i += r.i; if(r.c != null){ z.vc += r.i; z.costo += r.q * r.c; } });
+    const top = Object.values(pr).sort((a, b) => b.i - a.i).slice(0, 10).map(x => ({ ...x, mg: x.c != null ? x.i - x.q * x.c : null }));
+    let marcas = Object.values(mb).sort((a, b) => b.i - a.i);
+    if(marcas.length > 7){ const r = marcas.slice(6); marcas = marcas.slice(0, 6).concat([{ g: `Resto (${r.length} marcas)`, i: r.reduce((a, x) => a + x.i, 0), vc: r.reduce((a, x) => a + x.vc, 0), costo: r.reduce((a, x) => a + x.costo, 0) }]); }
+    // Por doctor (solo cuando son todos)
+    const porDr = [0, 1, 2].map(k => { const rr = ALLR.filter(r => r.mk === mk && r.d <= last && r.dr === k), pp = hayPrev ? ALLR.filter(r => r.mk === pm && r.d <= last && r.dr === k) : [];
+      return { k, nom: k === 2 ? 'Otras personas' : DR[k].s, s: stat(rr, nd), prev: hayPrev ? pp.reduce((a, r) => a + r.i, 0) : null }; }).filter(x => x.k < 2 || x.s.ing > 0);
+    // Inventario del doctor (dueño del producto)
+    const own = r => sc === 'all' || r[1] === +sc;
+    const stk = STOCK.filter(own), cap = stk.reduce((a, r) => a + costoEx(r), 0), sinC = stk.filter(r => r[3] == null).length;
+    const sm = sinMov(30).filter(x => own(x.r)), smV = sm.reduce((a, x) => a + costoEx(x.r), 0);
+    const ag = porAgotar().filter(x => own(x.r));
+    // Venta diaria (apilada por doctor cuando son todos)
+    const byDay = {}; A.forEach(r => { const x = byDay[r.d] || (byDay[r.d] = [0, 0, 0]); x[r.dr] += r.i; });
+    const dias = []; for(let d = 1; d <= last; d++){ const w = new Date(Date.UTC(y, mo - 1, d)).getUTCDay(), x = byDay[d]; if(w === 0 && !x) continue; dias.push({ d, v: x || [0, 0, 0] }); }
+    return { mk, sc, esCur, last, pm, hayPrev, nd, S, S0, top, marcas, porDr, stk, cap, sinC, sm, smV, ag, dias,
+      nom: sc === 'all' ? 'Todos los doctores' : DR[+sc].n, corto: sc === 'all' ? 'Todos' : DR[+sc].s };
+  }
+  function flTexto(D){
+    const cut = D.esCur ? `al ${D.last}` : 'mes completo', vs = D.hayPrev ? `vs ${mCor(D.pm).toLowerCase()}${D.esCur ? ' 1–' + D.last : ''}` : '';
+    const dl = (n, o) => o > 0 ? `${n >= o ? '▲' : '▼'} ${Math.abs(pct(n, o)).toFixed(1)}% ${vs}` : (D.hayPrev && n > 0 ? 'nuevo' : '');
+    const S = D.S, t = [`⚡ *Flash report de rentabilidad de farmacia · Skin Fabric* · ${D.corto}`, `${mLab(D.mk)} (${cut})`,
+      `• Venta: *${mx(S.ing)}*${D.S0 ? ' · ' + dl(S.ing, D.S0.ing) : ''}`,
+      D.nd ? '• Ganancia real: sin producto ligado este mes (no se puede costear)' : `• Ganancia real: *${mx(S.gan)}* · margen ${S.mp == null ? 'n/d' : pc(S.mp)}${S.sin > 0 ? ` · ${mx(S.sin)} sin costo` : ''}`,
+      `• Piezas vendidas: ${S.q}`,
+      ...(D.sc === 'all' ? D.porDr.map(x => `   ↳ ${x.nom}: ${mx(x.s.ing)}${x.s.gan != null ? ' · ganancia ' + mx(x.s.gan) : ''}`) : []),
+      `• Capital en inventario: *${mx(D.cap)}* a costo · sin movimiento 30 d: ${D.sm.length} (${mx(D.smV)})`,
+      `• Por agotarse: ${D.ag.length} producto${D.ag.length === 1 ? '' : 's'}`,
+      D.top[0] ? `\n🏆 Más vendido: ${D.top[0].n} (${mx(D.top[0].i)})` : ''].filter(Boolean).join('\n');
+    return t;
+  }
+  function flHojas(D){
+    const E = esc, cut = D.esCur ? `del 1 al ${D.last}` : 'mes completo', per = `${mLab(D.mk)} ${D.mk.slice(0, 4)}`, hoy = new Date();
+    const gen = hoy.toLocaleString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).replace(',', ' ·');
+    const S = D.S, S0 = D.S0, vsTxt = D.hayPrev ? `${mCor(D.pm).toLowerCase()}${D.esCur ? ' 1–' + D.last : ''}` : '';
+    const pl = (n, s, p) => n === 1 ? s : (p || s + 's');
+    const dlt = (n, o) => !D.hayPrev ? '' : o > 0 ? `<span class="${n >= o ? '' : 'warn'}">${n >= o ? '▲' : '▼'} ${Math.abs(pct(n, o)).toFixed(1)}%</span> vs ${vsTxt}` : n > 0 ? 'nuevo vs ' + vsTxt : '';
+    const hd = (t1, chico) => chico
+      ? `<div class="nr-hd s"><div><div class="br">Flash report de rentabilidad · Skin Fabric · ${E(D.nom)}</div><h1>${t1}</h1></div><div class="dt"><strong>${E(per)}</strong>${cut}</div></div>`
+      : `<div class="nr-hd"><div><div class="br">Skin Fabric · Farmacia · ${E(D.nom)}</div><h1>Flash report de <b>rentabilidad</b></h1></div><div class="dt"><strong>${E(per)}</strong>${cut} · generado ${gen}</div></div>`;
+    const sec = (t, s) => `<h2 class="nr-h2">${t}${s ? ` <small>${s}</small>` : ''}</h2>`, vacio = t => `<p class="nr-vacio">${t}</p>`;
+    const NAVY = '#1B3A6B', TEAL = '#2ABFBF', GR = '#A9B4C4';
+    // Gráfica de venta diaria
+    const chart = (() => { const n = D.dias.length; if(!n) return vacio('Sin ventas en el periodo.');
+      const tots = D.dias.map(x => x.v[0] + x.v[1] + x.v[2]), W = 560, H = 190, pl2 = 44, pb = 24, mxv = Math.max(...tots) * 1.15 || 1, bw = (W - pl2 - 10) / n, y = v => H - pb - v / mxv * (H - pb - 12); let o = '';
+      for(let i = 0; i < 5; i++){ const v = mxv / 4 * i, yy = y(v); o += `<line x1="${pl2}" x2="${W - 6}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="#E5E7EB"/><text x="${pl2 - 6}" y="${(yy + 3).toFixed(1)}" text-anchor="end" class="cx">${v ? '$' + (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : Math.round(v)) : '0'}</text>`; }
+      const paso = n > 40 ? 14 : n > 20 ? 4 : n > 10 ? 2 : 1, cols = [NAVY, TEAL, GR];
+      D.dias.forEach((x, i) => { const bx = pl2 + i * bw + Math.min(2, bw * .15), w = Math.max(1, bw - Math.min(4, bw * .3)); let acc = 0;
+        [0, 1, 2].forEach(k => { const v = x.v[k]; if(v <= 0) return; const y1 = y(acc + v), y2 = y(acc); o += `<rect x="${bx.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${(y2 - y1).toFixed(1)}" fill="${D.sc === 'all' ? cols[k] : (D.sc === '0' ? NAVY : TEAL)}"/>`; acc += v; });
+        if(i % paso === 0) o += `<text x="${(bx + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="cx">${x.d}</text>`; });
+      const avg = tots.reduce((a, v) => a + v, 0) / n, ya = y(avg);
+      if(avg > 0) o += `<line x1="${pl2}" x2="${W - 6}" y1="${ya.toFixed(1)}" y2="${ya.toFixed(1)}" stroke="#E0703F" stroke-width="1.5" stroke-dasharray="5 3"/><text x="${W - 8}" y="${(ya - 4).toFixed(1)}" text-anchor="end" class="cl2" stroke="#fff" stroke-width="3" paint-order="stroke">promedio ${mx(avg)}/día</text>`;
+      return `<svg viewBox="0 0 ${W} ${H}" class="nr-ch">${o}<line x1="${pl2}" x2="${W - 6}" y1="${H - pb}" y2="${H - pb}" stroke="#334155"/></svg>`; })();
+    const mxM = Math.max(1, ...D.marcas.map(x => x.i)), totM = D.marcas.reduce((a, x) => a + x.i, 0) || 1, mxT = D.top[0]?.i || 1;
+    const bullets = [
+      D.top[0] ? `El producto líder es <b>${E(D.top[0].n)}</b> (${mx(D.top[0].i)}, ${pc(S.ing ? D.top[0].i / S.ing * 100 : 0)} de la venta).` : '',
+      D.marcas[0] ? `<b>${E(D.marcas[0].g)}</b> es la marca que más vende (${Math.round(D.marcas[0].i / totM * 100)}% de lo que tiene producto ligado).` : '',
+      !D.nd && S.sin > 0 ? `<b>${mx(S.sin)}</b> de la venta no tiene costo capturado y no suma a la ganancia.` : '',
+      D.sm.length ? `<b>${D.sm.length} ${pl(D.sm.length, 'producto')}</b> sin venta en 30 días (${mx(D.smV)} a costo) — Anexo.` : 'No hay productos detenidos de más de 30 días.',
+      D.ag.length ? `<b>${D.ag.length} ${pl(D.ag.length, 'producto')}</b> por agotarse en 15 días o menos — Anexo.` : 'Ningún producto por agotarse en 15 días.',
+    ].filter(Boolean);
+    const lead = `${E(D.nom)} vendió <b>${mx(S.ing)}</b> en ${E(lcMes(D.mk))} (${cut})${S0 && S0.ing > 0 ? `, ${S.ing >= S0.ing ? '▲' : '▼'} ${Math.abs(pct(S.ing, S0.ing)).toFixed(1)}% contra ${vsTxt}` : ''}${D.nd ? '. Este mes solo tiene ventas sin producto ligado, así que no se puede costear.' : `, con una ganancia real de <b>${mx(S.gan)}</b>${S.mp != null ? ` (margen ${pc(S.mp)})` : ''}`}.`;
+    const filaDr = x => `<tr><td>${E(x.nom)}</td><td class="num">${mx(x.s.ing)}</td><td class="num">${Math.round(S.ing ? x.s.ing / S.ing * 100 : 0)}%</td><td class="num">${x.s.gan == null ? 'n/d' : mx(x.s.gan)}</td><td class="num">${x.s.mp == null ? 'n/d' : pc(x.s.mp)}</td><td class="num">${x.prev > 0 ? `${x.s.ing >= x.prev ? '▲' : '▼'} ${Math.abs(pct(x.s.ing, x.prev)).toFixed(1)}%` : '—'}</td></tr>`;
+    const ind = [
+      ['Venta', mx(S.ing), dlt(S.ing, S0 ? S0.ing : 0) || `${S.q} pzas`],
+      ['Piezas vendidas', `${S.q}`, S0 ? dlt(S.q, S0.q) : ''],
+      ['Costo del producto', D.nd ? 'n/d' : mx(S.costo), D.nd ? 'sin producto ligado' : 'último costo conocido'],
+      ['Ganancia real', D.nd ? 'n/d' : mx(S.gan), D.nd ? '' : (S0 && S0.gan != null ? dlt(S.gan, S0.gan) : '')],
+      ['Margen', S.mp == null ? 'n/d' : pc(S.mp), S0 && S0.mp != null ? `${pc(S0.mp)} en ${vsTxt}` : 'sobre lo costeado'],
+      ['Capital en inventario', mx(D.cap), `${D.stk.length} productos · a costo${D.sinC ? ` · ${D.sinC} sin costo` : ''}`],
+    ];
+    const pag1 = `${hd()}<div class="nr-bd">
+      <div class="nr-g2" style="grid-template-columns:1fr 1.15fr"><div>${sec('Resumen ejecutivo')}<p class="nr-lead">${lead}</p><ul class="nr-bul">${bullets.map(b => `<li>${b}</li>`).join('')}</ul></div>
+       <div>${sec('Indicadores')}<table class="nr-t"><thead><tr><th>Indicador</th><th class="num">Valor</th><th class="num">Detalle</th></tr></thead><tbody>${ind.map(r => `<tr><td>${r[0]}</td><td class="num"><b>${r[1]}</b></td><td class="num">${r[2] || ''}</td></tr>`).join('')}</tbody></table></div></div>
+      ${D.sc === 'all' ? `<div>${sec('Por doctor', 'cada venta cuenta para el doctor registrado')}<table class="nr-t"><thead><tr><th>Doctor</th><th class="num">Venta</th><th class="num">% de la venta</th><th class="num">Ganancia real</th><th class="num">Margen</th><th class="num">Cambio${vsTxt ? ' vs ' + vsTxt : ''}</th></tr></thead><tbody>${D.porDr.map(filaDr).join('')}</tbody></table></div>` : ''}
+      <div class="nr-g2"><div>${sec('Top 10 productos', 'por venta del periodo')}${D.top.map((x, i) => `<div class="nr-tp"><span class="r">${i + 1}</span><span class="n">${E(x.n)}</span><div class="t"><i style="width:${(x.i / mxT * 100).toFixed(0)}%"></i></div><span class="q">${x.q} pz</span><b>${mx(x.i)}</b></div>`).join('') || vacio('Sin ventas con producto ligado en el periodo.')}</div>
+       <div>${sec('Marcas', 'venta del periodo')}${D.marcas.map(x => `<div class="nr-hb"><span>${E(x.g)}</span><div><i style="width:${(x.i / mxM * 100).toFixed(1)}%"></i></div><b>${mx(x.i)}</b><em>${Math.round(x.i / totM * 100)}%</em></div>`).join('') || vacio('Sin ventas con producto ligado en el periodo.')}</div></div>
+      <div>${sec('Venta diaria', D.sc === 'all' ? 'pesos por día · azul ' + E(DR[0].s) + ' · turquesa ' + E(DR[1].s) : 'pesos por día')}${chart}</div>
+    </div>`;
+    const tAnexo = (titulo, head, filas, vac) => `${sec(titulo)}${filas.length ? `<table class="nr-t"><thead>${head}</thead><tbody>${filas.join('')}</tbody></table>` : vacio(vac)}`;
+    const dd = x => x.dd == null ? 'sin ventas' : x.dd + ' d';
+    const anexo = `${hd('Anexo · Inventario por atender', true)}<div class="nr-bd ax">
+      <div class="nr-ai"><div><small>Productos en stock</small><b>${D.stk.length}</b></div><div><small>Capital a costo</small><b>${mx(D.cap)}</b></div><div><small>Sin movimiento 30 d</small><b>${D.sm.length} · ${mx(D.smV)}</b></div><div><small>Por agotarse</small><b>${D.ag.length}</b></div></div>
+      ${tAnexo('Sin movimiento en 30 días', '<tr><th>Producto</th><th class="num">Pzas</th><th class="num">Costo unit.</th><th class="num">Capital</th><th class="num">Última venta</th></tr>', D.sm.slice(0, 20).map(x => `<tr><td>${E(x.r[0])}</td><td class="num">${x.r[2]}</td><td class="num">${x.r[3] != null ? mx2(x.r[3]) : '—'}</td><td class="num">${x.r[3] != null ? mx(costoEx(x.r)) : 'sin costo'}</td><td class="num">${dd(x)}</td></tr>`), 'Todo lo que hay en stock tuvo venta en los últimos 30 días.')}
+      ${D.sm.length > 20 ? `<p class="nr-cont">Se muestran los 20 de mayor capital de ${D.sm.length}.</p>` : ''}
+      ${tAnexo('Por agotarse', '<tr><th>Producto</th><th class="num">Hay</th><th class="num">Ritmo (pzas/día)</th><th class="num">Cobertura</th></tr>', D.ag.slice(0, 20).map(x => `<tr><td>${E(x.r[0])}</td><td class="num ${x.r[2] <= 0 ? 'neg' : ''}">${x.r[2]}</td><td class="num">${x.ritmo.toFixed(2)}</td><td class="num ${x.cob <= 7 ? 'neg' : 'warn'}">${x.r[2] <= 0 ? 'agotado' : Math.round(x.cob) + ' d'}</td></tr>`), 'Nada por agotarse en los próximos 15 días.')}
+      <p class="nr-note">Cobertura = existencia ÷ ritmo de venta de los últimos 30 días. El capital solo suma productos con costo capturado.</p></div>`;
+    return [pag1, anexo];
+  }
+  function flRender(){
+    const p = $('fl-p'), d = $('fl-d');
+    const ms = MONTHS.slice().reverse().slice(0, 4);
+    if(!ms.includes(FLP)) FLP = CURM;
+    p.innerHTML = ms.map(mk => `<option value="${mk}">${mLab(mk)}${mk === CURM ? ` (al ${HD})` : ''}</option>`).join(''); p.value = FLP;
+    d.innerHTML = `<option value="all">Todos los doctores</option>` + DR.map(x => `<option value="${x.k}">${esc(x.n)}</option>`).join(''); d.value = FLD;
+    const hojas = flHojas(flDatos()), n = hojas.length, E = esc;
+    $('fx').innerHTML = hojas.map((h, k) => `<div class="nr-sheet">${h}<div class="nr-ft"><span>Skin Fabric · uso interno · costo = último costo conocido, sin IVA</span><span>Hoja ${k + 1} de ${n}</span></div></div>`).join('');
+  }
+  function flCopiar(){
+    flRender();
+    const t = flTexto(flDatos()), fin = () => toast('✓ Copiado. Pégalo en WhatsApp.');
+    if(navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(fin).catch(() => mostrarPrompt({ icono: '💬', titulo: 'Copia el resumen', valorInicial: t, mensaje: 'Copia el texto:' }, () => {}));
+    else mostrarPrompt({ icono: '💬', titulo: 'Copia el resumen', valorInicial: t, mensaje: 'Copia el texto:' }, () => {});
+  }
+  async function flPdf(){
+    const btn = $('fl-pdf'), txt = btn.textContent;
+    flRender();
+    if(!document.querySelector('#rt-fx .nr-sheet')) return;
+    btn.disabled = true; btn.textContent = '⏳ Generando PDF…';
+    let fr = null;
+    try{
+      await cargarScriptUnaVez('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+      await cargarScriptUnaVez('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+      fr = document.createElement('iframe');
+      fr.setAttribute('aria-hidden', 'true');
+      fr.style.cssText = 'position:fixed;left:-12000px;top:0;width:860px;height:1200px;border:0;visibility:hidden';
+      document.body.appendChild(fr);
+      const estilos = [...document.querySelectorAll('style,link[rel="stylesheet"]')].map(e => e.outerHTML).join('');
+      const d = fr.contentDocument;
+      d.open(); d.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${estilos}<style>body{margin:0;background:#fff}.fx-doc{--nrz:1}.nr-sheet{margin:0!important;box-shadow:none!important}</style></head><body><div class="fx-doc">${$('fx').innerHTML}</div></body></html>`); d.close();
+      await new Promise(r => setTimeout(r, 300));
+      try{ await d.fonts.ready; }catch(e){}
+      const pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter', orientation: 'portrait' });
+      const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight(), hojas = [...d.querySelectorAll('.nr-sheet')];
+      for(let i = 0; i < hojas.length; i++){
+        btn.textContent = `⏳ Generando PDF… ${i + 1}/${hojas.length}`;
+        const canvas = await window.html2canvas(hojas[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 860 });
+        if(i) pdf.addPage('letter', 'portrait');
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, pw, ph);
+      }
+      pdf.setProperties({ title: 'Flash report de rentabilidad · Skin Fabric', author: 'Skin Fabric' });
+      const quien = FLD === 'all' ? 'todos' : normalizar(DR[+FLD].s).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+      pdf.save(`Flash_rentabilidad_SkinFabric_${FLP}_${quien}_${isoLocal(new Date())}.pdf`);
+      toast('✓ PDF descargado.');
+    }catch(e){
+      console.error('[SkinFabric] Error generando el PDF del flash de rentabilidad:', e);
+      toast('No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.');
+    }finally{
+      if(fr) fr.remove();
+      btn.disabled = false; btn.textContent = txt;
+    }
+  }
+
   /* ═══ Orquestación ═══ */
   function render(){
     if(!LOADED) return;
     setLabels(); renderBanner();
-    $('barPer').hidden = (TAB === 'sm' || TAB === 'ag' || TAB === 'tend' || TAB === 'doc');
-    ['tend', 'rank', 'sm', 'ag', 'doc'].forEach(t => $('pane-' + t).hidden = t !== TAB);
+    $('barPer').hidden = (TAB === 'sm' || TAB === 'ag' || TAB === 'tend' || TAB === 'doc' || TAB === 'flash');
+    ['tend', 'rank', 'sm', 'ag', 'doc', 'flash'].forEach(t => $('pane-' + t).hidden = t !== TAB);
     qa('#rt-tabs button').forEach(b => { b.classList.toggle('act', b.dataset.t === TAB); b.setAttribute('aria-selected', b.dataset.t === TAB ? 'true' : 'false'); });
-    ({tend: renderTend, rank: renderRank, sm: renderSM, ag: renderAG, doc: renderDoc})[TAB]();
+    ({tend: renderTend, rank: renderRank, sm: renderSM, ag: renderAG, doc: renderDoc, flash: flRender})[TAB]();
     $('notaS').textContent = `Las ventas ligadas a un producto empiezan en ${lcMes(WSTART.slice(0, 7))}. “Sin ventas desde ${mCor(WSTART.slice(0, 7)).toLowerCase()}” significa que no hay ninguna venta registrada de ese producto desde el 1 de ${lcMes(WSTART.slice(0, 7))}. El capital a costo solo suma productos con costo capturado.`;
   }
   async function rentCargar(){
@@ -13805,6 +13974,10 @@ async function invDescargarPDF(){
     renderTend(); };
   $('rkv').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if(b){ RKV = b.dataset.v; renderTend(); } });
   $('rkC').addEventListener('click', rkGo); $('rkC').addEventListener('keydown', rkGo);
+  $('fl-p').addEventListener('change', e => { FLP = e.target.value; flRender(); });
+  $('fl-d').addEventListener('change', e => { FLD = e.target.value; flRender(); });
+  $('fl-wa').addEventListener('click', flCopiar);
+  $('fl-pdf').addEventListener('click', flPdf);
   $('refresh').addEventListener('click', () => rentCargar());
   document.getElementById('nav-btn-rent').addEventListener('click', () => rentCargar());
 })();
