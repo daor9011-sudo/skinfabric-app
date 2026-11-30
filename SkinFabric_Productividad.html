@@ -3435,7 +3435,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.23-134';
+const APP_VERSION = 'v2026.11.30-135';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -12584,12 +12584,16 @@ function invTab(t){
   invRender();
 }
 function invRenderExist(){
-  const conEx = INV_P.filter(p => (p.existencia || 0) > 0);
+  // Tarjetas y alertas siguen los filtros de dueño, marca y búsqueda (las "píldoras" solo filtran la tabla)
+  const q = normalizar(document.getElementById('iv-q').value || ''), g = document.getElementById('iv-grupo').value, du = document.getElementById('iv-dueno').value;
+  const base = INV_P.filter(p => (!g || (p.grupo || 'Otras marcas') === g) && (!du || (du === '_none' ? !p.dueno_id : p.dueno_id === du)) && (!q || normalizar(p.nombre).includes(q)));
+  const baseIds = new Set(base.map(p => p.id)), filtrado = !!(g || du || q);
+  const conEx = base.filter(p => (p.existencia || 0) > 0);
   const pzas = conEx.reduce((a, p) => a + p.existencia, 0);
-  const lotesCad = INV_L.filter(l => l.cantidad > 0 && l.caducidad && invDias(l.caducidad) <= 90);
+  const lotesCad = INV_L.filter(l => baseIds.has(l.producto_id) && l.cantidad > 0 && l.caducidad && invDias(l.caducidad) <= 90);
   const venc = lotesCad.filter(l => invDias(l.caducidad) < 0);
   const vc = conEx.reduce((a, p) => a + invValor(p), 0), sinCosto = conEx.filter(p => !invCostoDe(p)).length;
-  const agot = INV_P.filter(p => p.activo && invEsAgot(p)), min = INV_P.filter(invEsMin), neg = INV_P.filter(p => (p.existencia || 0) < 0);
+  const agot = base.filter(p => p.activo && invEsAgot(p)), min = base.filter(invEsMin), neg = base.filter(p => (p.existencia || 0) < 0);
   const inact = conEx.filter(p => !p.activo);
   const nom = id => INV_P.find(p => p.id === id)?.nombre || '';
   document.getElementById('iv-alertas').innerHTML = `
@@ -12598,11 +12602,10 @@ function invRenderExist(){
     <div class="b" data-f="${min.length ? 'min' : 'agot'}"><span class="i">📉</span><div><b>${min.length} bajo mínimo · ${agot.length} agotados</b>${neg.length ? neg.length + ' vendidos sin existencia' : 'Revisa qué pedir'}</div></div>
     <div class="p" data-f="inact"><span class="i">🚫</span><div><b>${inact.length} con piezas pero sin activar</b>No salen en Registro: ponles precio en Configuración</div></div>`;
   document.getElementById('iv-kpis').innerHTML = `
-    <div class="iv-kpi"><div class="l">Productos con existencia</div><div class="v">${conEx.length}</div><div class="s">de ${INV_P.length} en inventario</div></div>
+    <div class="iv-kpi"><div class="l">Productos con existencia</div><div class="v">${conEx.length}</div><div class="s">de ${base.length} ${filtrado ? 'con este filtro' : 'en inventario'}</div></div>
     <div class="iv-kpi k2"><div class="l">Piezas en mostrador</div><div class="v">${pzas}</div><div class="s">${new Set(conEx.map(p => p.grupo)).size} marcas</div></div>
     <div class="iv-kpi k3"><div class="l">Por caducar (≤ 90 días)</div><div class="v">${lotesCad.reduce((a, l) => a + l.cantidad, 0)} pzas</div><div class="s">${lotesCad.length} lotes</div></div>
     <div class="iv-kpi k4"><div class="l">Valor a costo</div><div class="v">${vc ? fmtMoney0(vc) : '—'}</div><div class="s">${sinCosto ? sinCosto + ' productos sin costo · se llena con Entradas' : 'todos con costo'}</div></div>`;
-  const q = normalizar(document.getElementById('iv-q').value || ''), g = document.getElementById('iv-grupo').value, du = document.getElementById('iv-dueno').value;
   const rows = INV_P.filter(p => INV_F === 'todos' || (INV_F === 'con' && p.existencia > 0) || (INV_F === 'agot' && p.activo && invEsAgot(p)) || (INV_F === 'cad' && p.existencia > 0 && invEsCad(p)) || (INV_F === 'min' && invEsMin(p)) || (INV_F === 'inact' && !p.activo && p.existencia > 0))
     .filter(p => !g || (p.grupo || 'Otras marcas') === g).filter(p => !du || (du === '_none' ? !p.dueno_id : p.dueno_id === du)).filter(p => !q || normalizar(p.nombre).includes(q))
     .sort((a, b) => (INV_F === 'cad' ? (invProxCad(a) || '9').localeCompare(invProxCad(b) || '9') : 0) || ((b.existencia > 0) - (a.existencia > 0)) || (a.grupo || '').localeCompare(b.grupo || '') || a.nombre.localeCompare(b.nombre));
