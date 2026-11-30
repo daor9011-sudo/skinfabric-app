@@ -2965,7 +2965,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
           <select id="iv-dueno"><option value="">Todos los dueños</option></select>
           <input type="text" id="iv-q" placeholder="🔎 Buscar producto…" autocomplete="off"/>
         </div>
-        <div class="iv-tw"><table class="iv-t cards"><thead><tr><th>Producto</th><th class="n">Existencia</th><th class="n">Mínimo</th><th>Caducidad próxima</th><th class="n">Costo</th><th class="n">Valor a costo</th><th>Estado</th></tr></thead><tbody id="iv-tb"></tbody></table></div>
+        <div class="iv-tw"><table class="iv-t cards"><thead><tr><th>Producto</th><th class="n">Existencia</th><th class="n">Mínimo</th><th>Caducidad próxima</th><th class="n">Costo c/ IVA</th><th class="n">Valor a costo</th><th>Estado</th></tr></thead><tbody id="iv-tb"></tbody></table></div>
       </div>
 
       <div id="iv-v-ent" style="display:none">
@@ -3435,7 +3435,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-135';
+const APP_VERSION = 'v2026.11.30-136';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -12524,7 +12524,10 @@ function invPoblarDuenos(){
 function invLotesDe(id){ return INV_L.filter(l => l.producto_id === id); }
 function invProxCad(p){ const c = invLotesDe(p.id).filter(l => l.cantidad > 0 && l.caducidad).map(l => l.caducidad).sort(); return c[0] || null; }
 // El costo vive en los lotes: se toma el del lote más reciente que lo tenga.
-function invCostoDe(p){ const l = invLotesDe(p.id).filter(x => Number(x.costo_unitario) > 0).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0]; return l ? Number(l.costo_unitario) : 0; }
+// La base guarda el costo SIN IVA; en Inventario se muestra CON IVA (16%), salvo productos de tasa 0% (costo_incluye_iva = false, p. ej. medicinas).
+const INV_IVA = 1.16;
+function invConIva(p, c){ c = Number(c) || 0; return c && p && p.costo_incluye_iva !== false ? Math.round(c * INV_IVA * 100) / 100 : c; }
+function invCostoDe(p){ const l = invLotesDe(p.id).filter(x => Number(x.costo_unitario) > 0).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0]; return l ? invConIva(p, l.costo_unitario) : 0; }
 function invValor(p){ return Math.max(0, p.existencia || 0) * invCostoDe(p); }
 const invEsCad = p => { const c = invProxCad(p); return !!c && invDias(c) <= 90; };
 const invEsMin = p => p.stock_minimo != null && (p.existencia || 0) > 0 && p.existencia <= p.stock_minimo;
@@ -12605,7 +12608,7 @@ function invRenderExist(){
     <div class="iv-kpi"><div class="l">Productos con existencia</div><div class="v">${conEx.length}</div><div class="s">de ${base.length} ${filtrado ? 'con este filtro' : 'en inventario'}</div></div>
     <div class="iv-kpi k2"><div class="l">Piezas en mostrador</div><div class="v">${pzas}</div><div class="s">${new Set(conEx.map(p => p.grupo)).size} marcas</div></div>
     <div class="iv-kpi k3"><div class="l">Por caducar (≤ 90 días)</div><div class="v">${lotesCad.reduce((a, l) => a + l.cantidad, 0)} pzas</div><div class="s">${lotesCad.length} lotes</div></div>
-    <div class="iv-kpi k4"><div class="l">Valor a costo</div><div class="v">${vc ? fmtMoney0(vc) : '—'}</div><div class="s">${sinCosto ? sinCosto + ' productos sin costo · se llena con Entradas' : 'todos con costo'}</div></div>`;
+    <div class="iv-kpi k4"><div class="l">Valor a costo (con IVA)</div><div class="v">${vc ? fmtMoney0(vc) : '—'}</div><div class="s">${sinCosto ? sinCosto + ' productos sin costo · se llena con Entradas' : 'todos con costo'}</div></div>`;
   const rows = INV_P.filter(p => INV_F === 'todos' || (INV_F === 'con' && p.existencia > 0) || (INV_F === 'agot' && p.activo && invEsAgot(p)) || (INV_F === 'cad' && p.existencia > 0 && invEsCad(p)) || (INV_F === 'min' && invEsMin(p)) || (INV_F === 'inact' && !p.activo && p.existencia > 0))
     .filter(p => !g || (p.grupo || 'Otras marcas') === g).filter(p => !du || (du === '_none' ? !p.dueno_id : p.dueno_id === du)).filter(p => !q || normalizar(p.nombre).includes(q))
     .sort((a, b) => (INV_F === 'cad' ? (invProxCad(a) || '9').localeCompare(invProxCad(b) || '9') : 0) || ((b.existencia > 0) - (a.existencia > 0)) || (a.grupo || '').localeCompare(b.grupo || '') || a.nombre.localeCompare(b.nombre));
@@ -12626,7 +12629,7 @@ function invRenderEnt(){
   const ents = INV_M.filter(m => m.tipo === 'entrada').slice(0, 60);
   const nom = id => INV_P.find(p => p.id === id)?.nombre || '—';
   document.getElementById('iv-tb-ent').innerHTML = ents.map(m => `<tr><td>${invFC(m.fecha)}</td><td class="c1"><div class="iv-pn">${esc2(nom(m.producto_id))}</div></td><td class="n"><b style="color:#2F855A">+${m.cantidad}</b></td><td>${invCadChip(m.caducidad)}</td>
-    <td class="n hm">${Number(m.costo_unitario) > 0 ? fmtMoney0(m.cantidad * m.costo_unitario) : '—'}</td><td class="iv-mut">${esc2([m.proveedor, m.num_factura ? 'Fact. ' + m.num_factura : ''].filter(Boolean).join(' · ') || '—')}</td><td class="hm">${esc2(m.quien?.nombre || '—')}</td></tr>`).join('') || '<tr><td colspan="7" class="iv-empty">Aún no hay entradas registradas.</td></tr>';
+    <td class="n hm">${Number(m.costo_unitario) > 0 ? fmtMoney0(m.cantidad * invConIva(INV_P.find(p => p.id === m.producto_id), m.costo_unitario)) : '—'}</td><td class="iv-mut">${esc2([m.proveedor, m.num_factura ? 'Fact. ' + m.num_factura : ''].filter(Boolean).join(' · ') || '—')}</td><td class="hm">${esc2(m.quien?.nombre || '—')}</td></tr>`).join('') || '<tr><td colspan="7" class="iv-empty">Aún no hay entradas registradas.</td></tr>';
 }
 async function invGuardarEntrada(){
   const nombre = document.getElementById('iv-e-prod').value.trim();
@@ -12863,7 +12866,7 @@ function invDescargarActualizado(){
   const limpio = p => String(p.nombre).replace(/\s*\((Dr\.|Dra\.)[^)]*\)\s*$/, '');
   const cab = ['Clave', 'Descripción', 'Skin Fabric S.C.', 'Costo Promedio Neto', 'Precio Neto'];
   // La base guarda el costo SIN IVA; el reporte de Aspel lo trae CON IVA (salvo productos de tasa 0%): se regresa a ese formato para poder volver a subirlo.
-  const costoAspel = p => { const c = invCostoDe(p); return c && p.costo_incluye_iva !== false ? Math.round(c * 1.16 * 100) / 100 : c; };
+  const costoAspel = p => invCostoDe(p);   // invCostoDe ya devuelve el costo con IVA (salvo tasa 0%), igual que Aspel
   const fila = p => [baseDe(p), limpio(p), p.existencia || 0, costoAspel(p), Number(p.precio) || 0];
   const juntos = new Map(); L.forEach(p => { const f = fila(p), k = f[0], x = juntos.get(k); if(x){ x[2] += f[2]; x[3] = x[3] || f[3]; } else juntos.set(k, f); });
   const ahora = new Date(), f = o => new Intl.DateTimeFormat('es-MX', Object.assign({ timeZone:'America/Mexico_City' }, o)).format(ahora);
@@ -12930,7 +12933,7 @@ function invFlashDatos(per){
   const movs = INV_M.filter(m => m.fecha >= desde && m.fecha <= hasta);
   const ventas = INV_V.filter(v => v.fecha >= desde && v.fecha <= hasta);
   const S = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
-  const costoMov = m => Number(m.costo_unitario) > 0 ? Number(m.costo_unitario) : invCostoDe(INV_P.find(p => p.id === m.producto_id) || {});
+  const costoMov = m => { const p = INV_P.find(x => x.id === m.producto_id) || {}; return Number(m.costo_unitario) > 0 ? invConIva(p, m.costo_unitario) : invCostoDe(p); };
   const fin = S(INV_P, p => Math.max(0, p.existencia || 0)), finV = S(INV_P, invValor);
   const ent = movs.filter(m => m.tipo === 'entrada'), vend = movs.filter(m => m.tipo === 'venta' || m.tipo === 'devolucion');
   const otros = movs.filter(m => m.tipo === 'ajuste' || m.tipo === 'merma');
@@ -12972,7 +12975,7 @@ function invRenderFlashCore(){
   const pl = (n, s, p) => n === 1 ? s : (p || s + 's');
   const pid = id => INV_P.find(p => p.id === id), nom = id => pid(id)?.nombre || '';
   const grupo = p => (p && p.grupo) || 'Otras marcas';
-  const costoL = l => Number(l.costo_unitario) || invCostoDe(pid(l.producto_id) || {});
+  const costoL = l => Number(l.costo_unitario) ? invConIva(pid(l.producto_id) || {}, l.costo_unitario) : invCostoDe(pid(l.producto_id) || {});
   const conEx = INV_P.filter(p => p.existencia > 0), nMarcas = new Set(conEx.map(grupo)).size;
   // Ventas del periodo
   const vendPz = {}; D.movs.filter(m => m.tipo === 'venta' || m.tipo === 'devolucion').forEach(m => vendPz[m.producto_id] = (vendPz[m.producto_id] || 0) - m.cantidad);
