@@ -1758,6 +1758,68 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 .a-chip .stk.no{background:#FDEDEA;color:#B8481F}
 .iv-fil select#iv-dueno{max-width:190px}
 .fr-top select{border:1.5px solid var(--g2);border-radius:9px;padding:8px 10px;font:600 12.5px var(--font-b);background:#fff;color:var(--navy)}
+/* Salida sin venta */
+.sv-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:28px}
+.sv-hd{display:flex;align-items:center;gap:11px;margin-bottom:16px}
+.sv-hd i{font-style:normal;width:36px;height:36px;border-radius:10px;background:var(--navy);display:grid;place-items:center;font-size:18px;flex:none}
+.sv-hd h3{font-family:var(--font-d);font-size:19px;margin:0;line-height:1.1}.sv-hd p{margin:2px 0 0;color:var(--g6);font-size:12.5px}
+.sv-lbl{display:block;font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--g6);margin:0 0 8px}
+.sv-sp{margin-top:20px}
+.sv-search{position:relative}
+.sv-search svg{position:absolute;left:14px;top:22px;transform:translateY(-50%);width:17px;height:17px;stroke:var(--g4);pointer-events:none}
+.sv-search>input{width:100%;border:1.5px solid var(--g2);border-radius:12px;padding:13px 14px 13px 42px;font-size:14px;background:var(--g1);outline:none;font-family:inherit;color:var(--navy)}
+.sv-search>input:focus{border-color:var(--teal);background:#fff;box-shadow:0 0 0 4px var(--teal-soft)}
+.sv-sug{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:#fff;border:1.5px solid var(--g2);border-radius:14px;box-shadow:0 12px 32px rgba(11,22,40,.14);overflow:hidden;max-height:340px;overflow-y:auto}
+.sv-sug button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--g1);background:#fff;padding:10px 14px;font-family:inherit;cursor:pointer;color:var(--navy)}
+.sv-sug button:hover{background:var(--g1)}
+.sv-sug b{display:block;font-size:13px;line-height:1.25}.sv-sug small{color:var(--g6);font-size:11.5px}
+.sv-sug em{font-style:normal;font-weight:700;font-size:12px;color:#2F855A;white-space:nowrap}.sv-sug em.z{color:#C53030}
+.sv-sug-e{padding:14px;color:var(--g6);font-size:13px}
+.sv-prod{display:flex;align-items:center;gap:14px;border:1.5px solid var(--teal);background:linear-gradient(0deg,var(--teal-soft),var(--teal-soft)),#fff;border-radius:14px;padding:13px 15px}
+.sv-prod .ico{width:42px;height:42px;border-radius:11px;background:var(--navy);display:grid;place-items:center;font-size:20px;flex:none}
+.sv-prod .tx{min-width:0}.sv-prod b{font-size:14px;line-height:1.25;display:block}
+.sv-prod .mt{font-size:12px;color:var(--g6);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sv-prod .x{margin-left:auto;border:0;background:transparent;color:var(--g6);font-size:22px;line-height:1;cursor:pointer;padding:4px 8px}
+.sv-prod[hidden],.sv-search[hidden],.sv-sug[hidden]{display:none!important}
+.sv-pill{display:inline-flex;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:700}
+.sv-pill.ok{background:#E6F4EC;color:#2F855A}.sv-pill.neg{background:#FDE8E8;color:#C53030}.sv-pill.dr{background:#DDE8FA;color:#1f4f9c}.sv-pill.dra{background:#D8F3F3;color:#157a7a}
+.sv-mut{color:var(--g6)}.sv-warn{color:#FFB4B4}
+.sv-row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-end;margin-top:20px}
+.sv-step{display:inline-flex;align-items:center;border:1.5px solid var(--g2);border-radius:14px;background:#fff;overflow:hidden}
+.sv-step button{width:46px;height:48px;border:0;background:var(--g1);font-size:22px;font-weight:600;color:var(--navy);cursor:pointer;font-family:inherit}
+.sv-step button:hover{background:var(--teal-soft)}
+.sv-step input{width:62px;height:48px;border:0;text-align:center;font-family:var(--font-d);font-weight:800;font-size:24px;color:var(--navy);outline:none;-moz-appearance:textfield;background:#fff}
+.sv-step input::-webkit-outer-spin-button,.sv-step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.sv-date{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--g2);border-radius:99px;padding:9px 14px;font-size:13px;font-weight:600;background:#fff;cursor:pointer}
+.sv-date input{border:0;background:transparent;font-size:13px;font-weight:600;outline:none;font-family:inherit;color:var(--navy)}
+.sv-who{display:flex;gap:10px;flex-wrap:wrap}
+.sv-who button{display:flex;align-items:center;gap:10px;border:1.5px solid var(--g2);background:#fff;border-radius:14px;padding:9px 16px 9px 10px;font-size:13.5px;font-weight:600;text-align:left;font-family:inherit;color:var(--navy);cursor:pointer}
+.sv-who button small{display:block;font-weight:500;font-size:11px;color:var(--g6)}
+.sv-who button.on{border-color:var(--navy);box-shadow:0 0 0 3px rgba(11,22,40,.08);background:var(--g1)}
+.sv-who .av,.sv-li .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;background:var(--g4);flex:none}
+.sv-who .av.dra,.sv-li .av.dra{background:var(--teal)}.sv-who .av.dr,.sv-li .av.dr{background:var(--navy2)}.sv-who .av.cos,.sv-li .av.cos{background:var(--purple)}
+.sv-chips{display:flex;gap:6px;flex-wrap:wrap}
+.sv-chips button{border:1.5px solid var(--g2);background:#fff;border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--navy);font-family:inherit;cursor:pointer}
+.sv-chips button:hover{border-color:var(--teal)}.sv-chips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.sv-note{width:100%;border:1.5px solid var(--g2);border-radius:12px;padding:11px 14px;font-size:13.5px;background:var(--g1);outline:none;margin-top:10px;font-family:inherit;color:var(--navy)}
+.sv-note:focus{border-color:var(--teal);background:#fff}
+.sv-cta{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--navy);color:#fff;border-radius:16px;padding:14px 16px 14px 20px;margin-top:22px;flex-wrap:wrap}
+.sv-cta .s{font-size:12px;opacity:.85;line-height:1.35;max-width:340px}
+.sv-cta .s b{font-family:var(--font-d);font-size:22px;display:block;margin-bottom:1px;color:#fff}
+.sv-cta button{background:var(--teal);color:#05202a;border:0;border-radius:11px;padding:13px 22px;font-weight:800;font-size:14px;font-family:inherit;cursor:pointer}
+.sv-cta button:hover:not(:disabled){filter:brightness(1.07)}.sv-cta button:disabled{opacity:.4;cursor:not-allowed}
+.sv-hist{border-left:1.5px solid var(--g2);padding-left:26px;min-width:0}
+.sv-hist h4{font-family:var(--font-d);font-size:14px;margin:0 0 12px}
+.sv-kp{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.sv-kp div{flex:1;min-width:110px;background:var(--g1);border-radius:12px;padding:10px 13px}
+.sv-kp small{display:block;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--g6)}
+.sv-kp b{font-family:var(--font-d);font-size:20px}
+.sv-li{display:grid;grid-template-columns:auto 1fr auto;gap:11px;align-items:center;padding:10px 0;border-bottom:1px solid var(--g2);font-size:13px}
+.sv-li .av{width:30px;height:30px;font-size:11px}
+.sv-li b{display:block;font-weight:600;line-height:1.25}.sv-li small{color:var(--g6);font-size:11.5px}
+.sv-li .c{font-weight:700;text-align:right}.sv-li .c small{display:block;font-weight:500}
+.sv-vacio{color:var(--g6);font-size:13px;padding:14px 0}
+@media (max-width:900px){.sv-grid{grid-template-columns:minmax(0,1fr)}.sv-hist{border-left:0;padding-left:0;border-top:1.5px solid var(--g2);padding-top:18px}}
 @media (max-width:1100px){.iv-al,.iv-kpis{grid-template-columns:1fr 1fr}.iv-split{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:700px){
   .iv-hero{margin:-14px -13px 0;padding:16px 14px}.iv-hero h1{font-size:23px}.iv-hero .acts{margin-left:0;width:100%}.iv-hero .acts .iv-hbtn{flex:1;padding:9px 6px;font-size:12px}
@@ -3027,21 +3089,28 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
       </div>
 
       <div id="iv-v-llevado" style="display:none">
-        <div class="iv-split">
-          <div class="iv-form">
-            <h4>📤 Salida de producto sin venta</h4>
-            <div class="iv-fg"><label>Producto</label><input type="text" id="iv-l-prod" list="iv-dl-prod" placeholder="Busca el producto…" autocomplete="off"/></div>
-            <div class="iv-row2"><div class="iv-fg"><label>Piezas</label><input type="number" id="iv-l-q" min="1" step="1" placeholder="0"/></div><div class="iv-fg"><label>Fecha</label><input type="date" id="iv-l-fecha"/></div></div>
-            <div class="iv-fg"><label>Entregado a</label><select id="iv-l-quien"></select></div>
-            <div class="iv-fg"><label>Motivo (opcional)</label><input type="text" id="iv-l-nota" list="iv-dl-motivo" placeholder="Ej. uso personal" autocomplete="off"/><datalist id="iv-dl-motivo"><option value="Uso personal"></option><option value="Obsequio"></option><option value="Muestra"></option></datalist></div>
-            <p class="iv-hint" id="iv-l-info" style="margin:0 0 10px"></p>
-            <button type="button" class="btn-sm" id="iv-l-guardar" style="width:100%;justify-content:center;background:var(--teal);border-color:var(--teal);color:#fff;padding:10px">✓ Registrar salida</button>
-            <p class="iv-hint" style="margin-top:10px">Baja las piezas del lote que caduca primero y guarda su costo. No es venta: no suma ingreso. Queda en Movimientos con quién se lo llevó.</p>
+        <div class="sv-grid">
+          <div class="sv-main">
+            <div class="sv-hd"><i>📤</i><div><h3>Salida sin venta</h3><p>Producto que sale del inventario sin cobrarse.</p></div></div>
+            <span class="sv-lbl">Producto</span>
+            <div class="sv-search" id="iv-l-bus"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="iv-l-prod" placeholder="Busca por nombre o marca…" autocomplete="off"/><div class="sv-sug" id="iv-l-sug" hidden></div></div>
+            <div class="sv-prod" id="iv-l-card" hidden></div>
+            <div class="sv-row">
+              <div><span class="sv-lbl">Piezas</span><div class="sv-step" id="iv-l-step"><button type="button" data-d="-1" aria-label="Menos">−</button><input type="number" id="iv-l-q" min="1" step="1" value="1" aria-label="Piezas"/><button type="button" data-d="1" aria-label="Más">+</button></div></div>
+              <div><span class="sv-lbl">Fecha</span><label class="sv-date">📅 <input type="date" id="iv-l-fecha"/></label></div>
+            </div>
+            <span class="sv-lbl sv-sp">Entregado a</span>
+            <div class="sv-who" id="iv-l-who"></div>
+            <span class="sv-lbl sv-sp">Motivo</span>
+            <div class="sv-chips" id="iv-l-mot"><button type="button" class="on" data-m="Uso personal">Uso personal</button><button type="button" data-m="Muestra">Muestra</button><button type="button" data-m="Obsequio">Obsequio</button><button type="button" data-m="">Otro…</button></div>
+            <input class="sv-note" type="text" id="iv-l-nota" placeholder="Nota opcional (ej. para su tratamiento)" autocomplete="off"/>
+            <div class="sv-cta"><div class="s"><b id="iv-l-costo">$0</b><span id="iv-l-info">Elige un producto para ver su costo.</span></div><button type="button" id="iv-l-guardar" disabled>Registrar salida</button></div>
           </div>
-          <div>
-            <div class="iv-kpis" id="iv-l-kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px"></div>
-            <div class="iv-sec" style="margin-top:0">Últimas salidas sin venta</div>
-            <div class="iv-tw"><table class="iv-t cards"><thead><tr><th>Fecha</th><th>Producto</th><th class="n">Piezas</th><th>Quién</th><th>Motivo</th><th class="n">Costo c/ IVA</th></tr></thead><tbody id="iv-tb-l"></tbody></table></div>
+          <div class="sv-hist">
+            <h4>Este mes</h4>
+            <div class="sv-kp" id="iv-l-kpis"></div>
+            <h4>Últimas salidas</h4>
+            <div id="iv-l-list"></div>
           </div>
         </div>
       </div>
@@ -3487,7 +3556,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-146';
+const APP_VERSION = 'v2026.11.30-147';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -12883,61 +12952,77 @@ async function invGuardarEntrada(){
   ['iv-e-prod','iv-e-q','iv-e-c','iv-e-cad','iv-e-lote','iv-e-fact'].forEach(id => document.getElementById(id).value = '');
   await invCargar(); cargarCatalogoFarmaciaReg();
 }
+const INV_LL = { prod: null, q: 1, quien: '', mot: 'Uso personal' };
 function invLlevadoQuienes(){
   const orden = { doctor:0, cosmetologo:1 };
   return (CATALOGOS.personal || []).filter(p => p.activo !== false && p.rol !== 'admin').slice().sort((a, b) => (orden[a.rol] ?? 9) - (orden[b.rol] ?? 9) || (a.nombre || '').localeCompare(b.nombre || '', 'es'));
 }
-function invLlevadoProd(){
-  const nombre = document.getElementById('iv-l-prod').value.trim();
-  return INV_P.find(x => x.nombre === nombre) || INV_P.find(x => normalizar(x.nombre) === normalizar(nombre)) || null;
+const invIniciales = n => String(n || '?').replace(/^(Dra?\.|Cosm\.)\s*/i, '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const invAvCls = p => !p ? '' : p.rol === 'cosmetologo' ? 'cos' : p.rol === 'doctor' ? (/alejandra/i.test(p.nombre || '') ? 'dra' : 'dr') : '';
+const invRolTxt = p => p.rol === 'doctor' ? (/^Dra/i.test(p.nombre || '') ? 'Doctora' : 'Doctor') : p.rol === 'cosmetologo' ? 'Cosmetóloga' : 'Equipo';
+function invLlevadoProd(){ return INV_P.find(x => x.id === INV_LL.prod) || null; }
+function invLlevadoSug(){
+  const el = document.getElementById('iv-l-sug'), q = normalizar(document.getElementById('iv-l-prod').value || '');
+  const L = INV_P.filter(p => !q || normalizar(p.nombre + ' ' + (p.grupo || '')).includes(q)).sort((a, b) => ((b.existencia > 0) - (a.existencia > 0)) || a.nombre.localeCompare(b.nombre, 'es')).slice(0, 8);
+  el.innerHTML = L.map(p => `<button type="button" data-id="${esc2(p.id)}"><span><b>${esc2(p.nombre)}</b><small>${esc2(p.grupo || 'Otras marcas')}${p.dueno_id ? ' · ' + esc2(invDuenoCorto(p.dueno_id)) : ''}</small></span><em class="${(p.existencia || 0) > 0 ? '' : 'z'}">${p.existencia || 0} pzas</em></button>`).join('') || '<div class="sv-sug-e">Sin resultados.</div>';
+  el.hidden = false;
 }
-function invLlevadoInfo(){
-  const p = invLlevadoProd(), q = parseInt(document.getElementById('iv-l-q').value, 10) || 0, el = document.getElementById('iv-l-info');
-  if(!p){ el.innerHTML = ''; return; }
-  const c = invCostoDe(p);
-  el.innerHTML = `En sistema: <b>${p.existencia || 0} pzas</b>${c ? ` · costo c/ IVA <b>${fmtMoney0(c)}</b> por pieza${q > 0 ? ` · esta salida: <b>${fmtMoney0(c * q)}</b>` : ''}` : ' · sin costo capturado'}${q > (p.existencia || 0) ? ' · <b style="color:#C53030">supera la existencia</b>' : ''}`;
+function invLlevadoElegir(id){
+  INV_LL.prod = id; INV_LL.q = 1;
+  document.getElementById('iv-l-prod').value = ''; document.getElementById('iv-l-sug').hidden = true;
+  invLlevadoPintar();
+}
+function invLlevadoPintar(){
+  const p = invLlevadoProd(), card = document.getElementById('iv-l-card'), bus = document.getElementById('iv-l-bus');
+  bus.hidden = !!p; card.hidden = !p;
+  if(p){
+    const c = invCostoDe(p), ex = p.existencia || 0;
+    card.innerHTML = `<div class="ico">💊</div><div class="tx"><b>${esc2(p.nombre)}</b><div class="mt">${p.dueno_id ? `<span class="sv-pill ${/alejandra/i.test(invDuenoNombre(p.dueno_id)) ? 'dra' : 'dr'}">${esc2(invDuenoCorto(p.dueno_id))}</span> ` : ''}<span class="sv-pill ${ex > 0 ? 'ok' : 'neg'}">${ex} pzas en sistema</span> <span class="sv-mut">${c ? 'costo ' + fmtMoney0(c) + ' c/IVA' : 'sin costo capturado'}</span></div></div><button type="button" class="x" id="iv-l-quitar" title="Quitar" aria-label="Quitar producto">×</button>`;
+  }
+  document.getElementById('iv-l-q').value = INV_LL.q;
+  const q = INV_LL.q, c = p ? invCostoDe(p) : 0, ex = p ? (p.existencia || 0) : 0;
+  document.getElementById('iv-l-costo').textContent = p && c ? fmtMoney0(c * q) : '$0';
+  document.getElementById('iv-l-info').innerHTML = !p ? 'Elige un producto para ver su costo.' : (q > ex ? '<b class="sv-warn">Supera la existencia</b> · quedará como salida sin existencia' : 'costo c/IVA · sale del lote que caduca primero · no suma ingreso');
+  document.getElementById('iv-l-guardar').disabled = !(p && q > 0 && INV_LL.quien);
 }
 function invRenderLlevado(){
   const fe = document.getElementById('iv-l-fecha'); if(!fe.value) fe.value = invHoy();
-  const sel = document.getElementById('iv-l-quien'), v = sel.value, qs = invLlevadoQuienes();
-  const dra = qs.find(p => /alejandra/i.test(p.nombre || ''));
-  sel.innerHTML = qs.map(p => `<option value="${esc2(p.id)}">${esc2(p.nombre)}</option>`).join('');
-  sel.value = qs.some(p => p.id === v) ? v : (dra ? dra.id : (qs[0] ? qs[0].id : ''));
-  invLlevadoInfo();
+  const qs = invLlevadoQuienes(), dra = qs.find(p => /alejandra/i.test(p.nombre || ''));
+  if(!qs.some(p => p.id === INV_LL.quien)) INV_LL.quien = dra ? dra.id : (qs[0] ? qs[0].id : '');
+  document.getElementById('iv-l-who').innerHTML = qs.map(p => `<button type="button" data-id="${esc2(p.id)}" class="${p.id === INV_LL.quien ? 'on' : ''}"><span class="av ${invAvCls(p)}">${esc2(invIniciales(p.nombre))}</span><span>${esc2((p.nombre || '').replace(/^Cosm\.\s*/i, '').split(/\s+/).slice(0, 2).join(' '))}<small>${invRolTxt(p)}</small></span></button>`).join('');
+  document.querySelectorAll('#iv-l-mot button').forEach(b => b.classList.toggle('on', b.dataset.m === INV_LL.mot));
+  invLlevadoPintar();
   const prod = id => INV_P.find(p => p.id === id);
   // Cada salida puede salir de varios lotes: se juntan en un solo renglón
   const gr = new Map();
   INV_M.filter(m => m.tipo === 'llevado').forEach(m => {
     const k = [m.producto_id, m.llevado_a, m.fecha, m.nota || '', String(m.created_at || '').slice(0, 19)].join('|');
-    const g = gr.get(k) || { fecha: m.fecha, producto_id: m.producto_id, quien: m.llevo?.nombre || '—', nota: m.nota || '', q: 0, costo: 0, sinCosto: false };
+    const g = gr.get(k) || { fecha: m.fecha, producto_id: m.producto_id, persona: (CATALOGOS.personal || []).find(x => x.id === m.llevado_a), quien: m.llevo?.nombre || '—', nota: m.nota || '', q: 0, costo: 0, sinCosto: false };
     const c = Number(m.costo_unitario) > 0 ? invConIva(prod(m.producto_id), m.costo_unitario) : 0;
     g.q += -m.cantidad; g.costo += -m.cantidad * c; if(!c) g.sinCosto = true;
     gr.set(k, g);
   });
   const lista = [...gr.values()];
   const mes = invHoy().slice(0, 7), delMes = lista.filter(g => g.fecha.slice(0, 7) === mes);
-  const porQ = {}; delMes.forEach(g => { const x = porQ[g.quien] || (porQ[g.quien] = { q: 0, costo: 0 }); x.q += g.q; x.costo += g.costo; });
   const totQ = delMes.reduce((a, g) => a + g.q, 0), totC = delMes.reduce((a, g) => a + g.costo, 0);
-  document.getElementById('iv-l-kpis').innerHTML = `<div class="iv-kpi k4"><div class="l">Salidas sin venta del mes</div><div class="v">${totC ? fmtMoney0(totC) : '$0'}</div><div class="s">${totQ} pzas a costo con IVA</div></div>`
-    + Object.entries(porQ).sort((a, b) => b[1].costo - a[1].costo).map(([n, x]) => `<div class="iv-kpi"><div class="l">${esc2(n)}</div><div class="v">${fmtMoney0(x.costo)}</div><div class="s">${x.q} pzas</div></div>`).join('');
-  document.getElementById('iv-tb-l').innerHTML = lista.slice(0, 80).map(g => `<tr><td>${invFC(g.fecha)}</td><td class="c1"><div class="iv-pn">${esc2(prod(g.producto_id)?.nombre || '—')}</div></td><td class="n"><b style="color:#C53030">${g.q}</b></td><td>${esc2(g.quien)}</td><td class="iv-mut">${esc2(g.nota || '—')}</td><td class="n hm">${g.costo ? fmtMoney0(g.costo) : '—'}${g.sinCosto && g.costo ? '*' : ''}</td></tr>`).join('')
-    || '<tr><td colspan="6" class="iv-empty">Todavía no hay salidas sin venta.</td></tr>';
+  document.getElementById('iv-l-kpis').innerHTML = `<div><small>Salidas sin venta</small><b>${fmtMoney0(totC)}</b></div><div><small>Piezas</small><b>${totQ}</b></div>`;
+  document.getElementById('iv-l-list').innerHTML = lista.slice(0, 40).map(g => `<div class="sv-li"><span class="av ${invAvCls(g.persona)}">${esc2(invIniciales(g.quien))}</span><div><b>${esc2(prod(g.producto_id)?.nombre || '—')}</b><small>${esc2([g.quien.split(' ').slice(0, 2).join(' '), g.nota, invFC(g.fecha)].filter(Boolean).join(' · '))}</small></div><div class="c">${g.costo ? fmtMoney0(g.costo) + (g.sinCosto ? '*' : '') : '—'}<small>${g.q} pza${g.q === 1 ? '' : 's'}</small></div></div>`).join('')
+    || '<div class="sv-vacio">Todavía no hay salidas sin venta.</div>';
 }
 async function invGuardarLlevado(){
-  const p = invLlevadoProd(), q = parseInt(document.getElementById('iv-l-q').value, 10);
-  const sel = document.getElementById('iv-l-quien'), quien = sel.value, quienN = sel.selectedOptions[0]?.textContent || '';
+  const p = invLlevadoProd(), q = INV_LL.q, quien = INV_LL.quien;
+  const qp = (CATALOGOS.personal || []).find(x => x.id === quien), quienN = qp ? qp.nombre : '';
   if(!p){ alertaCampo('iv-l-prod', 'Elige un producto de la lista.'); return; }
   if(!(q > 0)){ alertaCampo('iv-l-q', 'Pon cuántas piezas salen.'); return; }
-  if(!quien){ alertaCampo('iv-l-quien', 'Elige a quién se entrega.'); return; }
-  const nota = document.getElementById('iv-l-nota').value.trim();
+  if(!quien){ toast('Elige a quién se entrega.'); return; }
+  const nota = [INV_LL.mot, document.getElementById('iv-l-nota').value.trim()].filter(Boolean).join(' · ');
   const ok = await confirmarAsync({ icono:'📤', titulo:'¿Registrar salida sin venta?', textoConfirmar:'Sí, registrar', mensaje:`Se entrega${q === 1 ? '' : 'n'} <b>${q}</b> pza${q === 1 ? '' : 's'} de <b>${esc2(p.nombre)}</b> a <b>${esc2(quienN)}</b>. Baja del inventario y no cuenta como venta.${q > (p.existencia || 0) ? '<br><b>Ojo:</b> supera la existencia, quedará como salida sin existencia.' : ''}` });
   if(!ok) return;
   const btn = document.getElementById('iv-l-guardar'); btn.disabled = true;
   const { data, error } = await sb.rpc('inv_producto_llevado', { p_producto: p.id, p_cantidad: q, p_persona: quien, p_nota: nota || null, p_fecha: document.getElementById('iv-l-fecha').value || invHoy() });
-  btn.disabled = false;
-  if(error){ console.error('[SkinFabric] Error registrando salida sin venta:', error); toast('No se pudo registrar la salida.'); return; }
+  if(error){ console.error('[SkinFabric] Error registrando salida sin venta:', error); toast('No se pudo registrar la salida.'); invLlevadoPintar(); return; }
   toast(`✓ ${quienN.split(' ').slice(0, 2).join(' ')} · ${q} × ${p.nombre}`);
-  ['iv-l-prod','iv-l-q','iv-l-nota'].forEach(id => document.getElementById(id).value = '');
+  INV_LL.prod = null; INV_LL.q = 1; document.getElementById('iv-l-nota').value = ''; invLlevadoPintar();
   await invCargar(); cargarCatalogoFarmaciaReg();
 }
 function invRenderConteo(){
@@ -13508,7 +13593,17 @@ async function invDescargarPDF(){
   document.getElementById('iv-d-x').addEventListener('click', invCerrar);
   document.getElementById('iv-e-guardar').addEventListener('click', invGuardarEntrada);
   document.getElementById('iv-l-guardar').addEventListener('click', invGuardarLlevado);
-  ['iv-l-prod','iv-l-q'].forEach(id => document.getElementById(id).addEventListener('input', invLlevadoInfo));
+  { const bus = document.getElementById('iv-l-prod'), sug = document.getElementById('iv-l-sug');
+    bus.addEventListener('input', invLlevadoSug); bus.addEventListener('focus', invLlevadoSug);
+    sug.addEventListener('mousedown', e => { const b = e.target.closest('button[data-id]'); if(b){ e.preventDefault(); invLlevadoElegir(b.dataset.id); } });
+    document.addEventListener('click', e => { if(!e.target.closest('#iv-l-bus')) sug.hidden = true; });
+    document.getElementById('iv-l-card').addEventListener('click', e => { if(e.target.closest('#iv-l-quitar')){ INV_LL.prod = null; invLlevadoPintar(); } });
+    document.getElementById('iv-l-step').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if(b){ INV_LL.q = Math.max(1, (INV_LL.q || 1) + Number(b.dataset.d)); invLlevadoPintar(); } });
+    document.getElementById('iv-l-q').addEventListener('input', e => { const v = parseInt(e.target.value, 10); INV_LL.q = v > 0 ? v : 0; const p = invLlevadoProd(), c = p ? invCostoDe(p) : 0; document.getElementById('iv-l-costo').textContent = p && c ? fmtMoney0(c * INV_LL.q) : '$0'; document.getElementById('iv-l-guardar').disabled = !(p && INV_LL.q > 0 && INV_LL.quien); });
+    document.getElementById('iv-l-q').addEventListener('change', invLlevadoPintar);
+    document.getElementById('iv-l-who').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if(b){ INV_LL.quien = b.dataset.id; document.querySelectorAll('#iv-l-who button').forEach(x => x.classList.toggle('on', x === b)); invLlevadoPintar(); } });
+    document.getElementById('iv-l-mot').addEventListener('click', e => { const b = e.target.closest('button'); if(b){ INV_LL.mot = b.dataset.m; document.querySelectorAll('#iv-l-mot button').forEach(x => x.classList.toggle('on', x === b)); if(!b.dataset.m) document.getElementById('iv-l-nota').focus(); } });
+  }
   document.getElementById('iv-c-fil').addEventListener('click', e => { const b = e.target.closest('.pill'); if(b){ INV_CF = b.dataset.c; invRenderConteo(); } });
   ['iv-c-grupo','iv-c-q'].forEach(id => document.getElementById(id).addEventListener(id === 'iv-c-q' ? 'input' : 'change', invRenderConteo));
   document.getElementById('iv-tb-c').addEventListener('input', e => {
