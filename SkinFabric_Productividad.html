@@ -1071,6 +1071,14 @@ body.rol-cosm #reg-serv-filtros{display:none}
 .fm-rub .fin-card.px .fin-sub{grid-column:1 / -1}
 @media (max-width:900px){.fm-rub,.fm-rub.n2,.fm-rub.n4,.fm-rub.n6{grid-template-columns:repeat(2,minmax(0,1fr))}.fm-rub .fin-card .sp,.fm-rub .fin-card .cap{display:none}.fm-rub .fin-card .kpi-val{font-size:18px}}
 .fm-sec .prod-head .fm-head-r{display:flex;align-items:center;gap:8px}
+.fm-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.fm-kc{border:1.5px solid var(--g2);border-radius:10px;padding:10px 13px;min-width:0}
+.fm-kc .l{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--g6)}
+.fm-kc .v{font-family:var(--font-d);font-weight:800;font-size:21px;color:var(--navy);margin:2px 0;font-variant-numeric:tabular-nums}
+.fm-kc.m .v{color:#2f855a}.fm-kc.c .v{color:#B4432F}
+.fm-kc .s{font-size:11px;color:var(--g6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fm-kc .s b{color:var(--navy)}
+.fm-nota{background:var(--g1);border-radius:9px;padding:8px 12px;font-size:11.5px;color:var(--g6);margin-top:10px;line-height:1.45}.fm-nota b{color:var(--navy)}
+@media (max-width:760px){.fm-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fm-f2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .fm-col{display:flex;flex-direction:column;gap:10px;min-width:0}
 .fm-pc{border:1.5px solid var(--g2);border-radius:10px;padding:11px 14px;min-width:0}
@@ -3458,7 +3466,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-142';
+const APP_VERSION = 'v2026.11.30-143';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -9159,7 +9167,7 @@ async function cargarDashboard(){
   // Farmacia: venta de medicamentos (misma regla de acceso que gastos)
   let qf = null;
   if(verGasto){
-    qf = sb.from('farmacia_ventas').select('fecha,doctor_id,paciente,medicamento,monto,medio_pago,monto_2,medio_pago_2,monto_3,medio_pago_3,facturado,num_factura').order('fecha', { ascending:true }).limit(5000);
+    qf = sb.from('farmacia_ventas').select('fecha,doctor_id,producto_id,cantidad,paciente,medicamento,monto,medio_pago,monto_2,medio_pago_2,monto_3,medio_pago_3,facturado,num_factura').order('fecha', { ascending:true }).limit(5000);
     if(desde) qf = qf.gte('fecha', desde);
     if(hasta) qf = qf.lte('fecha', hasta);
   }
@@ -9176,6 +9184,8 @@ async function cargarDashboard(){
   if(verGasto){
     if(fres.error){ console.error('[SkinFabric] Error cargando farmacia del dashboard:', fres.error); }
     else DASH_FARM = fres.data || [];
+    await dashFarmCargarCostos();
+    if(miReqId !== dashReqId) return;
     if(gres.error){ console.error('[SkinFabric] Error cargando gastos del dashboard:', gres.error); }
     else {
       DASH_GASTOS = gres.data || [];
@@ -9653,6 +9663,44 @@ function dashFarmPorClave(modo){
   });
   return m;
 }
+// Costo del producto vendido: piezas × último costo conocido del producto (mismo criterio que Rentabilidad).
+// Los paquetes "3 pzas …" usan el costo de su producto base. Ventas sin producto ligado o sin costo no se pueden costear.
+let DASH_FCOST = { t:0, ok:false, cost:new Map(), base:new Map() };
+async function dashFarmCargarCostos(){
+  if(DASH_FCOST.t && Date.now() - DASH_FCOST.t < 300000) return;
+  try{
+    const [prods, rc] = await Promise.all([
+      dashPaginar(() => sb.from('farmacia_productos').select('id,nombre').order('id')),
+      sb.rpc('rent_costos')
+    ]);
+    if(rc.error) throw rc.error;
+    const cost = new Map(); (rc.data || []).forEach(l => { const c = Number(l.costo_unitario); if(c > 0) cost.set(l.producto_id, c); });
+    const PACK = /^\d+\s*pzas\s+/i, byName = new Map(), base = new Map();
+    prods.forEach(p => { if(!PACK.test(p.nombre)) byName.set(p.nombre.toLowerCase().trim(), p.id); });
+    prods.forEach(p => { if(PACK.test(p.nombre)){ const b = byName.get(p.nombre.replace(PACK, '').toLowerCase().trim()); if(b) base.set(p.id, b); } });
+    DASH_FCOST = { t:Date.now(), ok:cost.size > 0, cost, base };
+  }catch(e){
+    console.error('[SkinFabric] Error cargando costos de farmacia para el dashboard:', e);
+    DASH_FCOST = { t:0, ok:false, cost:new Map(), base:new Map() };
+  }
+}
+function dashFarmCostoFila(f){
+  if(!f.producto_id) return null;
+  const C = DASH_FCOST;
+  const c = C.base.has(f.producto_id) && C.cost.has(C.base.get(f.producto_id)) ? C.cost.get(C.base.get(f.producto_id)) : C.cost.get(f.producto_id);
+  return c == null ? null : (Number(f.cantidad) || 0) * c;
+}
+function dashFarmCosteo(farm){
+  const r = { FV:0, costo:0, ventaC:0, marg:0, mp:null, sin:0, nSin:0, ok:DASH_FCOST.ok, porFecha:{} };
+  farm.forEach(f => {
+    const m = Number(f.monto || 0); r.FV += m;
+    const c = r.ok ? dashFarmCostoFila(f) : null;
+    if(c == null){ r.sin += m; r.nSin++; return; }
+    r.costo += c; r.ventaC += m; r.porFecha[f.fecha] = (r.porFecha[f.fecha] || 0) + m - c;
+  });
+  r.marg = r.ventaC - r.costo; r.mp = r.ventaC > 0 ? r.marg / r.ventaC * 100 : null;
+  return r;
+}
 function farmNombreCorto(n){ return (n || '').split(' ').slice(0, 2).join(' '); }
 
 // Nombre de producto "limpio" para el ranking de más vendidos (quita cantidades y variantes de escritura)
@@ -9679,7 +9727,7 @@ function renderDashRubros(){
   const farm = dashFarmFiltradas();
   const FV = farm.reduce((a,f)=> a + Number(f.monto || 0), 0);
   const FG = dashFarmGastoDe(doctorId || null);
-  const MF = FV - FG;
+  const CT = dashFarmCosteo(farm);
   // Consultas y procedimientos vs Cabinas (cosmetólogas), sobre los servicios del periodo
   let CP = 0, CAB = 0;
   const sCP = {}, sCAB = {}, sFV = {}, sFG = {};
@@ -9696,14 +9744,14 @@ function renderDashRubros(){
   DASH_GASTOS.forEach(g => { if(g.categoria === 'farmacia' && (!doctorId || g.creado_por === doctorId)) sFG[g.fecha] = (sFG[g.fecha] || 0) + Number(g.monto || 0); });
   const fechas = [...new Set([...Object.keys(DASH_FIN_SERIE || {}), ...Object.keys(sFV), ...Object.keys(sFG)])].sort();
   const ser = m => fechas.map(f => m[f] || 0);
-  let acc = 0; const sMF = fechas.map(f => (acc += (sFV[f] || 0) - (sFG[f] || 0)));
+  let acc = 0; const sMF = fechas.map(f => (acc += (CT.porFecha[f] || 0)));
   const ing = (doctorId ? 0 : CP + CAB + FV);
   const pc = v => ing > 0 ? '<b>' + Math.round(v / ing * 100) + '%</b> del ingreso' : '—';
   const card = (cls, col, lab, val, sub, sp) =>
     `<div class="fin-card ${cls}"><div class="bd"><div class="kpi-label"><u style="background:${col}"></u>${lab}</div><div class="kpi-val">${val}</div><div class="fin-sub">${sub}</div></div><div><div class="sp" style="color:${col}">${dashSpark(sp)}</div><div class="cap">diario</div></div></div>`;
   const cardsFarm =
     card('', FARM_COL, 'Farmacia', fmtMoney0(FV), doctorId ? farm.length + ' ventas' : pc(FV), ser(sFV)) +
-    card('m', FARM_COL, 'Margen de farmacia', FV > 0 ? fmtMoneyS(MF) : '—', FV > 0 ? '<b>' + fmtPct2(MF / FV * 100) + '</b> · gasto ' + fmtMoney0(FG) : 'sin ventas cargadas · gasto ' + fmtMoney0(FG), sMF);
+    card('m', FARM_COL, 'Margen de farmacia', CT.ventaC > 0 ? fmtMoneyS(CT.marg) : '—', CT.ventaC > 0 ? '<b>' + fmtPct2(CT.mp) + '</b> · costo ' + fmtMoney0(CT.costo) : (FV > 0 ? 'sin costo del producto' : 'sin ventas cargadas'), sMF);
   // Pacientes y Ticket prom. viajan en la misma fila (sus valores se copian de los KPI de siempre, ver dashEspejoKpis)
   const mini = (col, lab, id, sub) => `<div class="fin-card px"><div class="bd"><div class="kpi-label"><u style="background:${col}"></u>${lab}</div><div class="kpi-val" data-esp="${id}">—</div><div class="fin-sub">${sub}</div></div></div>`;
   const cardsExtra = mini('#6A3691', 'Pacientes', 'dash-kpi-pacientes', 'únicos en el periodo') + mini('#D6336C', 'Ticket prom.', 'dash-kpi-ticket', 'por consulta');
@@ -9718,19 +9766,33 @@ function renderDashRubros(){
   }
   box.style.display = '';
   dashEspejoKpis();
-  renderDashFarmacia(farm, FV, FG, doctorId);
+  renderDashFarmacia(farm, FV, FG, doctorId, CT);
 }
 
-function renderDashFarmacia(farm, FV, FG, doctorId){
+function renderDashFarmacia(farm, FV, FG, doctorId, CT){
   const sec = document.getElementById('dash-farmacia');
   const esAdmin = MI_PERFIL?.rol === 'admin';
   if(!farm.length && !esAdmin){ sec.style.display = 'none'; return; }
   sec.style.display = '';
   const btn = esAdmin ? '<button class="btn-sm btn-teal" id="farm-btn-abrir" type="button">⬆ Cargar Excel</button>' : '';
   const head = `<div class="prod-head"><div class="prod-title">💊 Farmacia</div><div class="fm-head-r">${btn}<div class="prod-period">${esc2(dashPeriodo().texto)}</div></div></div>
-    <div class="prod-sub">${doctorId ? 'Resultados de <b>' + esc2(farmNombreCorto(((document.getElementById('dash-doctor').selectedOptions[0] || {}).textContent || '').trim())) + '</b> · ' : 'Venta global de la clínica · '}margen = venta − gasto de la categoría “Farmacia”</div>`;
+    <div class="prod-sub">${doctorId ? 'Resultados de <b>' + esc2(farmNombreCorto(((document.getElementById('dash-doctor').selectedOptions[0] || {}).textContent || '').trim())) + '</b> · ' : 'Venta global de la clínica · '}margen = venta − costo del producto vendido (último costo de Inventario)</div>`;
   if(!farm.length){ sec.innerHTML = head + '<div class="fm-empty">Sin ventas de farmacia en este periodo. Usa “Cargar Excel” para subir el mes.</div>'; return; }
   const pct = (v, t) => t > 0 ? Math.round(v / t * 100) : 0;
+  // Venta · Costo · Margen
+  const kc = (cls, lab, val, sub) => `<div class="fm-kc ${cls}"><div class="l">${lab}</div><div class="v">${val}</div><div class="s">${sub}</div></div>`;
+  const hayC = CT.ventaC > 0;
+  const kpis = `<div class="fm-k">` +
+    kc('', 'Venta total', fmtMoney0(CT.FV), farm.length + (farm.length === 1 ? ' venta' : ' ventas')) +
+    kc('c', 'Costo del producto', hayC ? fmtMoney0(CT.costo) : '—', hayC ? '<b>' + fmtPct2(CT.costo / CT.ventaC * 100) + '</b> de la venta costeada' : 'sin costo disponible') +
+    kc('m', 'Margen', hayC ? fmtMoneyS(CT.marg) : '—', hayC ? 'venta − costo' : '—') +
+    kc('m', 'Margen %', hayC ? fmtPct2(CT.mp) : '—', hayC ? 'sobre venta costeada' : '—') + `</div>`;
+  const avisos = [];
+  if(!CT.ok) avisos.push('No tienes acceso a los costos del producto (permiso de Rentabilidad), por eso no se calcula el margen.');
+  else if(CT.sin > 0.005 && !hayC) avisos.push('Las ventas de este periodo no traen producto ligado, así que no se pueden costear.');
+  else if(CT.sin > 0.005) avisos.push('<b>' + fmtMoney0(CT.sin) + '</b> de venta (' + CT.nSin + (CT.nSin === 1 ? ' registro' : ' registros') + ') no tiene producto o costo y no entra al margen.');
+  if(FG > 0) avisos.push('Compras de farmacia del periodo (gastos): <b>' + fmtMoney0(FG) + '</b> · no se restan del margen.');
+  const aviso = avisos.length ? `<div class="fm-nota">${avisos.join(' ')}</div>` : '';
   // Facturación
   const fact = { si:0, no:0, nd:0 };
   farm.forEach(f => { fact[f.facturado === true ? 'si' : f.facturado === false ? 'no' : 'nd'] += Number(f.monto || 0); });
@@ -9754,7 +9816,7 @@ function renderDashFarmacia(farm, FV, FG, doctorId){
   const topMax = top.length ? top[0][1].monto : 1;
   const topHtml = top.map(([k,p]) =>
     `<div class="fm-br"><span class="fm-bl w" title="${esc2(p.txt)}">${esc2(farmTitulo(p.txt))}</span><span class="fm-bt"><i style="width:${p.monto / topMax * 100}%;background:#2F6FD0"></i></span><b>${fmtMoney0(p.monto)}</b><em>${p.n} ${p.n === 1 ? 'venta' : 'ventas'}</em></div>`).join('');
-  sec.innerHTML = head + `<div class="fm-f2">
+  sec.innerHTML = head + kpis + aviso + `<div class="fm-f2">
     <div class="fm-col">
       <div class="fm-pc"><div class="fm-pt">🧾 Facturación</div><div class="fm-fbar">${fbar}</div><div class="fm-leg">${fleg}</div></div>
       <div class="fm-pc"><div class="fm-pt">💳 Medios de pago</div>${medHtml}</div>
