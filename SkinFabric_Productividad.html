@@ -1388,6 +1388,13 @@ table.com-det thead th.num{text-align:right}
 .cpd-ok{font-size:11.5px;color:var(--cpd-teal-d);font-weight:700;margin-top:8px}
 .cpd-warn{font-size:11.5px;color:#b4532a;font-weight:700;margin-top:8px}
 .cpd-nota{font-size:11.5px;color:var(--g6);line-height:1.5;margin-top:10px}
+.cpd-ajg{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:860px){.cpd-ajg{grid-template-columns:1fr}}
+.cpd-ajh{font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--g6);margin-bottom:4px}
+.cpd-ajr{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--g1);font-size:13px}.cpd-ajr>span:first-child{flex:1}.cpd-ajr small{display:block;font-size:11px;color:var(--g6)}
+.cpd-ajr .m{font-family:var(--font-d);font-weight:700;font-variant-numeric:tabular-nums}.cpd-ajv{font-size:11.5px;color:var(--g6);padding:6px 0;line-height:1.45}
+.cpd-ajx{border:0;background:none;color:var(--g4);cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px}.cpd-ajx:hover{background:var(--cpd-red-soft);color:var(--cpd-red)}
+.cpd-ajf{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}@media(max-width:860px){.cpd-ajf{grid-template-columns:1fr}}
+.cpd-ajf b{font-size:12px}.cpd-ajf .f{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.cpd-ajf input,.cpd-ajf select{border:1.5px solid var(--g2);border-radius:9px;padding:7px 9px;font:inherit;font-size:12.5px;min-width:0;flex:1 1 110px}
 .cpd-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .cpd-tabs button{font:inherit;font-size:12px;font-weight:700;padding:6px 12px;border-radius:99px;border:1px solid var(--g2);background:#fff;color:var(--g6);cursor:pointer}
 .cpd-tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
@@ -2633,6 +2640,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
           <div class="cpd-cc" id="cpd-cc"></div>
           <div id="cpd-ok1"></div>
           <p class="cpd-nota" id="cpd-nota"></p>
+          <div id="cpd-aj"></div>
           <div class="cpd-sep"></div>
           <h3 class="cpd-sec2">Detalle servicio por servicio <small>Lo que se debe, por terminal, efectivo y todos</small></h3>
           <div class="cpd-tabs" id="cpd-tabs"></div>
@@ -3450,7 +3458,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-141';
+const APP_VERSION = 'v2026.11.30-142';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -4821,6 +4829,8 @@ async function cargarComisiones(){
   const { docAlejandra, docOtro } = comResolverDoctores();
   await comCargarCierres();
   if(miReqId !== comReqId) return;
+  await comCargarAjustes();
+  if(miReqId !== comReqId) return;
   // Meses cerrados: se usan SOLO los valores congelados al cierre (no lo que haya hoy en la base)
   const calc = serviceRows.map(r => comCalcularFila(r, docAlejandra, docOtro)).filter(r => !COM_CIERRES[String(r.fecha).slice(0,7)]);
   Object.values(COM_CIERRES).forEach(c => {
@@ -5116,12 +5126,23 @@ function comDoctorDeTerminal(terminal, docAlejandra, docOtro){
   return null;
 }
 
+// Ajustes del mes (tabla comision_ajustes): cobros cruzados de terminal fuera de cabina y gastos pagados con efectivo.
+let COM_AJUSTES = [];
+async function comCargarAjustes(){
+  COM_AJUSTES = [];
+  const mes = comPeriodoMesActivo();
+  if(!mes) return;
+  const { data, error } = await sb.from('comision_ajustes').select('id,tipo,concepto,monto,terminal_de,pertenece_a').eq('periodo', mes).order('created_at');
+  if(error){ console.error('[SkinFabric] Error cargando ajustes de comisiones:', error); return; }
+  COM_AJUSTES = (data || []).map(a => ({ ...a, monto: Number(a.monto) }));
+}
+
 let COM_PAGO_TAB = 'debe';
 let COM_PAGO_MODELO = null;   // lo último que se calculó, para repintar el detalle al cambiar de pestaña
 
 function comPagoCalcular(docAlejandra, docOtro){
   const sum = (arr, f) => arr.reduce((a, r) => a + f(r), 0);
-  const filas = COM_SERVICE_ROWS.filter(r => r.esCabina && r.atiendeRol === 'cosmetologo').map(r => {
+  const filasCab = COM_SERVICE_ROWS.filter(r => r.esCabina && r.atiendeRol === 'cosmetologo').map(r => {
     const efectivo = Math.min(Math.max(r.efectivo || 0, 0), r.monto);
     const card = r.monto - efectivo;
     const fc = r.monto > 0 ? card / r.monto : 0;
@@ -5136,12 +5157,27 @@ function comPagoCalcular(docAlejandra, docOtro){
       debe: (t === 'c' ? ea : t === 'a' ? ec : 0) * fc,
     };
   });
+  // Cobros cruzados fuera de cabina (consultas/procedimientos de un doctor que se cobraron en la terminal del otro): se tratan como
+  // un servicio más cobrado con tarjeta en esa terminal, cuyo valor le corresponde por completo al doctor dueño del pago.
+  const mesAj = comPeriodoMesActivo();
+  const fAj = mesAj ? (() => { const [y, mo] = mesAj.split('-').map(Number); return mesAj + '-' + String(new Date(y, mo, 0).getDate()).padStart(2, '0'); })() : '';
+  const lado = id => id === docOtro.id ? 'c' : id === docAlejandra.id ? 'a' : null;
+  const filasAj = COM_AJUSTES.filter(a => a.tipo === 'cruce').map(a => {
+    const holder = lado(a.terminal_de), owner = lado(a.pertenece_a);
+    if(!holder || !owner || holder === owner) return null;
+    const ec = owner === 'c' ? a.monto : 0, ea = owner === 'a' ? a.monto : 0;
+    return { fecha: fAj, pacienteNombre: a.concepto, servicio: 'Ajuste · cobro en terminal del otro doctor', atiendeNombre: '—',
+      duenoNombre: owner === 'c' ? docOtro.nombre : docAlejandra.nombre, terminal: holder === 'c' ? docOtro.nombre : docAlejandra.nombre,
+      monto: a.monto, efectivo: 0, card: a.monto, t: holder, ec, ea, cos: 0, ecT: ec, eaT: ea, debe: a.monto, ajuste: true, ajId: a.id };
+  }).filter(Boolean);
+  const filas = filasCab.concat(filasAj);
   const tj = filas.filter(r => r.t === 'c' || r.t === 'a');
   const cell = (t, k) => sum(tj.filter(r => r.t === t), r => r[k]);
   const efF = filas.filter(r => r.efectivo > 0.005);
   const m = {
     filas, docC: docOtro, docA: docAlejandra,
-    P: sum(filas, r => r.monto), N: filas.length,
+    P: sum(filas, r => r.monto), N: filas.length, Naj: filasAj.length, Paj: sum(filasAj, r => r.monto),
+    ajOwn: { c: sum(filasAj, r => r.ec), a: sum(filasAj, r => r.ea) },
     Ec: sum(filas, r => r.ec), Ea: sum(filas, r => r.ea), Cs: sum(filas, r => r.cos),   // Cs: comisión de cosmetólogas, solo informativa
     Tc: sum(filas.filter(r => r.t === 'c'), r => r.card), Ta: sum(filas.filter(r => r.t === 'a'), r => r.card),
     To: sum(filas.filter(r => r.t === 'o'), r => r.card), Ef: sum(filas, r => r.efectivo),
@@ -5158,6 +5194,11 @@ function comPagoCalcular(docAlejandra, docOtro){
   // Saldo = lo que le corresponde − lo que ya tiene (su terminal + el efectivo suyo + lo suyo en otras terminales).
   // Positivo = a su favor; negativo = tiene de más y debe transferirlo al otro doctor. Los dos saldos siempre suman cero.
   m.saldo = { c: m.Ec - m.Tc - m.efC - m.ot.c, a: m.Ea - m.Ta - m.efA - m.ot.a };
+  // Gastos pagados con efectivo (ISN, nómina en efectivo, garrafones…): se reparten entre los doctores en la misma proporción
+  // del efectivo que le toca a cada uno. Bajan por igual lo que le corresponde y lo que tiene en su poder, así que el saldo no cambia.
+  m.gastos = COM_AJUSTES.filter(a => a.tipo === 'gasto_efectivo'); m.G = sum(m.gastos, a => a.monto);
+  const baseG = m.Ef > 0.005 ? { c: m.efC / m.Ef, a: m.efA / m.Ef } : ((m.Ec + m.Ea) > 0 ? { c: m.Ec / (m.Ec + m.Ea), a: m.Ea / (m.Ec + m.Ea) } : { c: .5, a: .5 });
+  m.gPct = baseG; m.gE = { c: m.G * baseG.c, a: m.G * baseG.a };
   m.deudor = m.saldo.c < 0 ? 'c' : 'a'; m.acreedor = m.deudor === 'c' ? 'a' : 'c'; m.transf = Math.abs(m.saldo[m.deudor]);
   return m;
 }
@@ -5182,11 +5223,11 @@ function renderComisionesPago(docAlejandra, docOtro){
 
   // KPIs: productividad, lo que le corresponde a cada doctor y lo que hay que transferir
   document.getElementById('cpd-kpis').innerHTML = `
-    <div class="cpd-kpi"><div class="l">Productividad de cabinas</div><div class="v">${fmtMoney0(M.P)}</div><div class="s">${M.N} servicios de cosmetólogas</div>
+    <div class="cpd-kpi"><div class="l">Productividad de cabinas</div><div class="v">${fmtMoney0(M.P)}</div><div class="s">${M.N - M.Naj} servicios de cosmetólogas${M.Naj ? ` + ${M.Naj} ajuste${M.Naj === 1 ? '' : 's'} (${fmtMoney0(M.Paj)})` : ''}</div>
       <div class="bar"><i style="width:${M.Ec / M.P * 100}%;background:#2F6FD0"></i><i style="width:${M.Ea / M.P * 100}%;background:var(--teal)"></i></div></div>
     <div class="cpd-kpi e"><div class="l"><span class="cpd-dot e"></span>Cobrado en efectivo</div><div class="v">${fmtMoney0(M.Ef)}</div><div class="s">${pc(M.Ef, M.P)} de la productividad · ${M.nEf} servicio${M.nEf === 1 ? '' : 's'}</div>
       <div class="bar"><i style="width:${M.Ef / M.P * 100}%;background:var(--g4)"></i></div>
-      <div class="s2">Se distribuye como indican las tarjetas: ${esc2(NM.c)} <b>${fmtMoney0(M.efC)}</b> · ${esc2(NM.a)} <b>${fmtMoney0(M.efA)}</b></div></div>
+      <div class="s2">Se distribuye como indican las tarjetas: ${esc2(NM.c)} <b>${fmtMoney0(M.efC)}</b> · ${esc2(NM.a)} <b>${fmtMoney0(M.efA)}</b>${M.G > 0.005 ? `<br>Gastos pagados con efectivo −${fmtMoney0(M.G)} · quedan <b>${fmtMoney0(M.Ef - M.G)}</b>` : ''}</div></div>
     <div class="cpd-kpi c"><div class="l"><span class="cpd-dot c"></span>Corresponde a ${esc2(NM.c)}</div><div class="v">${fmtMoney0(M.Ec)}</div><div class="s">${pc(M.Ec, M.P)} de la productividad</div></div>
     <div class="cpd-kpi a"><div class="l"><span class="cpd-dot a"></span>Corresponde a ${esc2(NM.a)}</div><div class="v">${fmtMoney0(M.Ea)}</div><div class="s">${pc(M.Ea, M.P)} de la productividad</div></div>
     <div class="cpd-kpi t"><span class="arr">${M.transf < 0.005 ? '=' : flecha}</span><div class="l">Por transferir</div><div class="v">${fmtMoney0(M.transf)}</div><div class="s">${M.transf < 0.005 ? 'Cuentas a mano' : `${esc2(NM[M.deudor])} → ${esc2(NM[M.acreedor])}`}</div></div>`;
@@ -5195,15 +5236,16 @@ function renderComisionesPago(docAlejandra, docOtro){
   const card = k => {
     const s = M.saldo[k], cls = s < -0.004 ? 'deb' : s > 0.004 ? 'fav' : 'cero';
     const tag = { deb:'Debe transferir', fav:'A su favor', cero:'Cuadrado' }[cls];
-    const tengo = M.term[k] + M.ef[k] + M.ot[k], tope = Math.max(M.corr[k], tengo) || 1;
+    const gk = M.gE[k] || 0, efk = M.ef[k] - gk, corrk = M.corr[k] - gk;
+    const tengo = M.term[k] + efk + M.ot[k], tope = Math.max(corrk, tengo) || 1;
     const otras = M.ot[k] > 0.005 ? `<div class="r min"><span class="n">+</span><span class="t"><b>Cobrado en otras terminales</b><small>Su parte; se asume en su poder</small></span><span class="m">${fmtMoney0(M.ot[k])}</span></div>` : '';
     return `<div class="cpd-dc ${k}"><div class="h"><span><span class="cpd-dot ${k}"></span> ${esc2(FULL[k])}</span><span class="cpd-st ${cls}">${tag}</span></div>
-      <div class="r"><span class="n">1</span><span class="t"><b>Valor correspondiente por cabinas</b><small>Según las reglas de equipo y dueño</small></span><span class="m">${fmtMoney0(M.corr[k])}</span></div>
+      <div class="r"><span class="n">1</span><span class="t"><b>Valor correspondiente por cabinas</b><small>Según las reglas de equipo y dueño${M.ajOwn[k] > 0.005 ? ' · incluye ajustes ' + fmtMoney0(M.ajOwn[k]) : ''}${gk > 0.005 ? ' · neto de su parte de gastos en efectivo (' + fmtMoney0(gk) + ')' : ''}</small></span><span class="m">${fmtMoney0(corrk)}</span></div>
       <div class="r"><span class="n">2</span><span class="t"><b>Cobrado en su terminal</b><small>${M.nT[k]} servicio${M.nT[k] === 1 ? '' : 's'} con tarjeta</small></span><span class="m">${fmtMoney0(M.term[k])}</span></div>
-      <div class="r min"><span class="n">+</span><span class="t"><b>Efectivo que le toca</b><small>Se asume en su poder</small></span><span class="m">${fmtMoney0(M.ef[k])}</span></div>${otras}
+      <div class="r min"><span class="n">+</span><span class="t"><b>Efectivo que le toca</b><small>${gk > 0.005 ? 'Después de su parte de gastos en efectivo (' + fmtMoney0(gk) + ')' : 'Se asume en su poder'}</small></span><span class="m">${fmtMoney0(efk)}</span></div>${otras}
       <div class="sal ${cls}"><span class="t">3 · Saldo<small>${cls === 'deb' ? 'Tiene de más: debe pasarlo' : cls === 'fav' ? 'Le falta recibir' : 'No hay diferencia'}</small></span><span class="m">${fms(s)}</span></div>
       <div class="cov"><div class="b"><i class="t" style="width:${(M.term[k] + M.ot[k]) / tope * 100}%"></i><i class="e" style="width:${M.ef[k] / tope * 100}%"></i></div>
-        <div class="lg"><span>Tiene ${fmtMoney0(tengo)}</span><span>Corresponde ${fmtMoney0(M.corr[k])}</span></div></div></div>`;
+        <div class="lg"><span>Tiene ${fmtMoney0(tengo)}</span><span>Corresponde ${fmtMoney0(corrk)}</span></div></div></div>`;
   };
   const mid = M.transf < 0.005
     ? `<div class="cpd-mid"><span class="bd">Cuentas a mano</span><span class="fl">=</span><span class="q">Ninguno le debe al otro por la cabina.</span></div>`
@@ -5215,8 +5257,62 @@ function renderComisionesPago(docAlejandra, docOtro){
     : '<div class="cpd-warn">⚠ Los saldos no cuadran; revisa los datos del periodo.</div>';
   document.getElementById('cpd-nota').innerHTML = `El efectivo no pasa por terminal: se asume que cada doctor tiene en su poder el efectivo que le corresponde, así que solo se compensa la diferencia de tarjeta. La comisión de las cosmetólogas (${fmtMoney0(M.Cs)}) se paga aparte y no entra en este reparto.`;
 
+  comPagoPintarAjustes(M);
   comPagoPintarDetalle();
 }
+
+// ── Ajustes del mes: lista y alta/baja (solo administración) ──
+function comPagoPintarAjustes(M){
+  const box = document.getElementById('cpd-aj'); if(!box) return;
+  const mes = comPeriodoMesActivo(), esAdmin = MI_PERFIL?.rol === 'admin';
+  if(!mes){ box.innerHTML = ''; return; }
+  const nom = id => id === M.docC.id ? M.docC.nombre.split(' ').slice(0,2).join(' ') : M.docA.nombre.split(' ').slice(0,2).join(' ');
+  const otro = id => id === M.docC.id ? M.docA.id : M.docC.id;
+  const cr = COM_AJUSTES.filter(a => a.tipo === 'cruce'), ga = COM_AJUSTES.filter(a => a.tipo === 'gasto_efectivo');
+  const x = a => esAdmin ? `<button type="button" class="cpd-ajx" data-aj="${a.id}" title="Quitar">✕</button>` : '';
+  const filaC = a => `<div class="cpd-ajr"><span><b>${esc2(a.concepto)}</b><small>Cobrado en terminal de ${esc2(nom(a.terminal_de))} · es de ${esc2(nom(a.pertenece_a))}</small></span><span class="m">${fmtMoney0(a.monto)}</span>${x(a)}</div>`;
+  const filaG = a => `<div class="cpd-ajr"><span><b>${esc2(a.concepto)}</b></span><span class="m">−${fmtMoney0(a.monto)}</span>${x(a)}</div>`;
+  const form = esAdmin ? `<div class="cpd-ajf">
+      <div><b>➕ Cobro en terminal del otro doctor</b><div class="f"><input id="cpd-aj-pac" placeholder="Paciente" maxlength="80"><input id="cpd-aj-mc" type="number" min="0" step="0.01" placeholder="Monto"><select id="cpd-aj-term"><option value="${M.docC.id}">Terminal ${esc2(nom(M.docC.id))}</option><option value="${M.docA.id}">Terminal ${esc2(nom(M.docA.id))}</option></select><button type="button" class="btn-sm" id="cpd-aj-addc">Agregar</button></div></div>
+      <div><b>➕ Gasto pagado con efectivo</b><div class="f"><input id="cpd-aj-con" placeholder="Concepto" maxlength="80"><input id="cpd-aj-mg" type="number" min="0" step="0.01" placeholder="Monto"><button type="button" class="btn-sm" id="cpd-aj-addg">Agregar</button></div></div></div>` : '';
+  box.innerHTML = `<h3 class="cpd-sec2">Ajustes del mes <small>Cobros fuera de cabina en la terminal del otro doctor y gastos pagados con efectivo</small></h3>
+    <div class="cpd-ajg"><div><div class="cpd-ajh">Cobros en terminal del otro doctor · ${fmtMoney0(M.Paj)}</div>${cr.map(filaC).join('') || '<div class="cpd-ajv">Sin ajustes.</div>'}</div>
+    <div><div class="cpd-ajh">Gastos pagados con efectivo · ${fmtMoney0(M.G)}</div>${ga.map(filaG).join('') || '<div class="cpd-ajv">Sin gastos.</div>'}${M.G > 0.005 ? `<div class="cpd-ajv">Se reparten según el efectivo de cada doctor: ${esc2(nom(M.docC.id))} ${(M.gPct.c * 100).toFixed(1)}% (${fmtMoney0(M.gE.c)}) · ${esc2(nom(M.docA.id))} ${(M.gPct.a * 100).toFixed(1)}% (${fmtMoney0(M.gE.a)}).</div>` : ''}</div></div>${form}`;
+}
+async function comAjAgregar(tipo){
+  const M = COM_PAGO_MODELO, mes = comPeriodoMesActivo(); if(!M || !mes || MI_PERFIL?.rol !== 'admin') return;
+  const v = id => document.getElementById(id).value;
+  let fila;
+  if(tipo === 'cruce'){
+    const concepto = v('cpd-aj-pac').trim(), monto = Number(v('cpd-aj-mc')), term = v('cpd-aj-term');
+    if(!concepto){ alertaCampo('cpd-aj-pac', 'Escribe el paciente.'); return; }
+    if(!(monto > 0)){ alertaCampo('cpd-aj-mc', 'Escribe el monto.'); return; }
+    fila = { periodo: mes, tipo, concepto, monto, terminal_de: term, pertenece_a: term === M.docC.id ? M.docA.id : M.docC.id };
+  } else {
+    const concepto = v('cpd-aj-con').trim(), monto = Number(v('cpd-aj-mg'));
+    if(!concepto){ alertaCampo('cpd-aj-con', 'Escribe el concepto.'); return; }
+    if(!(monto > 0)){ alertaCampo('cpd-aj-mg', 'Escribe el monto.'); return; }
+    fila = { periodo: mes, tipo, concepto, monto };
+  }
+  const { error } = await sb.from('comision_ajustes').insert(fila);
+  if(error){ console.error('[SkinFabric] Error guardando ajuste:', error); toast('No se pudo guardar el ajuste.'); return; }
+  toast('✓ Ajuste agregado.');
+  await comCargarAjustes(); renderComisionesPago(M.docA, M.docC);
+}
+async function comAjQuitar(id){
+  const M = COM_PAGO_MODELO; if(!M || MI_PERFIL?.rol !== 'admin') return;
+  const ok = await confirmarAsync({ icono:'🗑️', danger:true, titulo:'¿Quitar este ajuste?', textoConfirmar:'Quitar', mensaje:'Se recalcula la distribución entre doctores sin este ajuste.' });
+  if(!ok) return;
+  const { error } = await sb.from('comision_ajustes').delete().eq('id', id);
+  if(error){ console.error('[SkinFabric] Error quitando ajuste:', error); toast('No se pudo quitar el ajuste.'); return; }
+  await comCargarAjustes(); renderComisionesPago(M.docA, M.docC);
+}
+document.getElementById('cpd-aj')?.addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.id === 'cpd-aj-addc') comAjAgregar('cruce');
+  else if(b.id === 'cpd-aj-addg') comAjAgregar('gasto_efectivo');
+  else if(b.dataset.aj) comAjQuitar(b.dataset.aj);
+});
 
 // ── Detalle por pestañas ──
 function comPagoPintarDetalle(){
@@ -8293,11 +8389,12 @@ function cierreMesPaginasHtml(periodo, d, nombreMes){
 
   const M = (docAlejandra && docOtro) ? comPagoCalcular(docAlejandra, docOtro) : null;
   const hayAnexo = M && M.N > 0;
+  const hayAj = !!(M && (M.Naj || M.G > 0.005));
   const debeFilas = hayAnexo ? M.filas.filter(r => r.debe > 0.004).sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0) : [];
   const POR_HOJA = 24;
   const hojasAnexo = debeFilas.length ? Math.ceil(debeFilas.length / POR_HOJA) : 0;
   const G = d.gastosDatos || null, off = G ? 1 : 0;
-  const totalPags = 3 + off + hojasAnexo;
+  const totalPags = 3 + off + (hayAj ? 1 : 0) + hojasAnexo;
   const ft = n => `<div class="ft"><span>Skin Fabric · Cierre de mes · ${esc2(nombreMes)}</span><span>Página ${n} de ${totalPags}</span></div>`;
 
   // ── Página 2 (solo con permiso de Gastos): gastos y resultado del mes ──
@@ -8401,10 +8498,11 @@ ${crow ? `<table class="cx"><thead><tr><th>Cosmetóloga</th><th class="r" colspa
       const s = M.saldo[k], cls = s < -0.004 ? 'deb' : s > 0.004 ? 'fav' : 'cero';
       const tag = { deb: 'Debe transferir', fav: 'A su favor', cero: 'Cuadrado' }[cls];
       const otras = M.ot[k] > 0.005 ? `<div class="r"><span class="n">+</span><span><b>Cobrado en otras terminales</b><small>Su parte; se asume en su poder</small></span><span class="mm d">${m(M.ot[k])}</span></div>` : '';
+      const gk = M.gE[k] || 0;
       return `<div class="cd ${k === 'c' ? 'dc1' : 'da1'}"><div class="h"><span class="np ${k === 'c' ? 'd1' : 'd2'}">${esc2(FULL[k])}</span><span class="st ${cls}">${tag}</span></div>
-  <div class="r"><span class="n">1</span><span><b>Valor correspondiente por cabinas</b><small>Según las reglas de equipo y dueño</small></span><span class="mm d">${m(M.corr[k])}</span></div>
+  <div class="r"><span class="n">1</span><span><b>Valor correspondiente por cabinas</b><small>Según las reglas de equipo y dueño${M.ajOwn[k] > 0.005 ? ' · incluye ajustes ' + m(M.ajOwn[k]) : ''}${gk > 0.005 ? ' · neto de su parte de gastos en efectivo (' + m(gk) + ')' : ''}</small></span><span class="mm d">${m(M.corr[k] - gk)}</span></div>
   <div class="r"><span class="n">2</span><span><b>Cobrado en su terminal</b><small>${tr(M.nT[k])} con tarjeta</small></span><span class="mm d">${m(M.term[k])}</span></div>
-  <div class="r"><span class="n">+</span><span><b>Efectivo que le toca</b><small>Se asume en su poder</small></span><span class="mm d">${m(M.ef[k])}</span></div>${otras}
+  <div class="r"><span class="n">+</span><span><b>Efectivo que le toca</b><small>${gk > 0.005 ? 'Después de su parte de gastos en efectivo (' + m(gk) + ')' : 'Se asume en su poder'}</small></span><span class="mm d">${m(M.ef[k] - gk)}</span></div>${otras}
   <div class="sal ${cls}"><span class="t">3 · Saldo<small>${cls === 'deb' ? 'Tiene de más: debe pasarlo' : cls === 'fav' ? 'Le falta recibir' : 'No hay diferencia'}</small></span><span class="mm d">${fms(s)}</span></div></div>`;
     };
     const mid = aCero
@@ -8416,8 +8514,8 @@ ${crow ? `<table class="cx"><thead><tr><th>Cosmetóloga</th><th class="r" colspa
     const sC = suma(dC, r => r.debe), sA = suma(dA, r => r.debe);
     p3 = `<div class="page">${hdrS('Pago entre doctores', 'Distribución del dinero <b>de cabinas</b>')}<div class="wrap">
 <div class="ks">
- <div class="k"><div class="l">Productividad de cabinas</div><div class="v d">${m(M.P)}</div><div class="s">${M.N} servicios de cosmetólogas</div><div class="mini"><i style="width:${M.P > 0 ? M.Ec / M.P * 100 : 0}%;background:#2F6FD0"></i><i style="width:${M.P > 0 ? M.Ea / M.P * 100 : 0}%;background:var(--teal)"></i></div></div>
- <div class="k e"><div class="l">Cobrado en efectivo</div><div class="v d">${m(M.Ef)}</div><div class="s">${pc(M.Ef, M.P)} · ${tr(M.nEf)}</div></div>
+ <div class="k"><div class="l">Productividad de cabinas</div><div class="v d">${m(M.P)}</div><div class="s">${M.N - M.Naj} servicios de cosmetólogas${M.Naj ? ` + ${M.Naj} ajuste${M.Naj === 1 ? '' : 's'} (${m(M.Paj)})` : ''}</div><div class="mini"><i style="width:${M.P > 0 ? M.Ec / M.P * 100 : 0}%;background:#2F6FD0"></i><i style="width:${M.P > 0 ? M.Ea / M.P * 100 : 0}%;background:var(--teal)"></i></div></div>
+ <div class="k e"><div class="l">Cobrado en efectivo</div><div class="v d">${m(M.Ef)}</div><div class="s">${pc(M.Ef, M.P)} · ${tr(M.nEf)}${M.G > 0.005 ? ` · −${m(M.G)} de gastos = ${m(M.Ef - M.G)}` : ''}</div></div>
  <div class="k kc"><div class="l">Corresponde a ${esc2(NM.c)}</div><div class="v d">${m(M.Ec)}</div><div class="s">${pc(M.Ec, M.P)} de la productividad</div></div>
  <div class="k ka"><div class="l">Corresponde a ${esc2(NM.a)}</div><div class="v d">${m(M.Ea)}</div><div class="s">${pc(M.Ea, M.P)} de la productividad</div></div>
  <div class="k tr"><div class="l">Por transferir</div><div class="v d">${m(M.transf)}</div><div class="s">${aCero ? 'Cuentas a mano' : `${esc2(NM[M.deudor])} ${flecha === '→' ? '→' : '→'} ${esc2(NM[M.acreedor])}`}</div></div>
@@ -8433,6 +8531,33 @@ ${crow ? `<table class="cx"><thead><tr><th>Cosmetóloga</th><th class="r" colspa
 <div class="note"><b>Diferencia neta:</b> ${m(sC)} − ${m(sA)} = <b>${m(Math.abs(sC - sA))}</b>${aCero ? '' : ' a favor de ' + esc2(NM[M.acreedor])}. El efectivo no pasa por terminal: se asume que cada doctor tiene en su poder el efectivo que le corresponde, así que solo se compensa la diferencia de tarjeta. La comisión de las cosmetólogas (${m2(M.Cs)}) se paga aparte y no entra en este cálculo.${hojasAnexo ? ' El detalle servicio por servicio está en el anexo.' : ''}</div>
 ${aCero ? '' : `<div class="sig"><div><b>${esc2(FULL[M.deudor])}</b>Entrega · fecha de transferencia</div><div><b>${esc2(FULL[M.acreedor])}</b>Recibe · fecha</div></div>`}
 </div>${ft(3 + off)}</div>`;
+  }
+
+  // ── Página de ajustes del mes (cobros cruzados fuera de cabina y gastos pagados con efectivo) ──
+  let pAj = '';
+  if(hayAj){
+    const NMa = { c: nom2(M.docC.nombre), a: nom2(M.docA.nombre) };
+    const sinAj = (() => { const sv = COM_AJUSTES; COM_AJUSTES = []; try{ return comPagoCalcular(docAlejandra, docOtro); } finally { COM_AJUSTES = sv; } })();
+    const txT = X => X.transf < 0.005 ? 'Cuentas a mano' : `${esc2(NMa[X.deudor])} → ${esc2(NMa[X.acreedor])}`;
+    const nmId = id => id === M.docC.id ? NMa.c : NMa.a;
+    const crs = COM_AJUSTES.filter(a => a.tipo === 'cruce');
+    pAj = `<div class="page">${hdrS('Pago entre doctores · Ajustes', 'Ajustes <b>del mes</b>')}<div class="wrap">
+<h2 class="d">Efecto en la transferencia <small>antes y después de los ajustes</small></h2>
+<div class="cru">
+ <div>Sin ajustes<br><b>${m(sinAj.transf)}</b> · ${txT(sinAj)}</div>
+ <div>Con ajustes<br><b>${m(M.transf)}</b> · ${txT(M)}</div>
+</div>
+${crs.length ? `<h2 class="d">Cobros en la terminal del otro doctor <small>consultas y procedimientos fuera de cabina</small></h2>
+<table class="cx"><thead><tr><th>Paciente</th><th>Se cobró en la terminal de</th><th>El dinero es de</th><th class="r">Monto</th></tr></thead><tbody>${crs.map(a => `<tr><td>${esc2(a.concepto)}</td><td>${esc2(nmId(a.terminal_de))}</td><td>${esc2(nmId(a.pertenece_a))}</td><td class="r">${m(a.monto)}</td></tr>`).join('')}
+<tr class="sum"><td colspan="3">Total</td><td class="r"><b>${m(M.Paj)}</b></td></tr></tbody></table>
+<div class="note">Cada cobro se trata como tarjeta cobrada en la terminal de un doctor que le corresponde al otro: quien lo cobró le debe ese monto a quien es dueño del pago.</div>` : ''}
+${M.G > 0.005 ? `<h2 class="d">Gastos pagados con efectivo <small>se descuentan del efectivo disponible</small></h2>
+<table class="cx"><thead><tr><th>Concepto</th><th class="r">Monto</th></tr></thead><tbody>${M.gastos.map(a => `<tr><td>${esc2(a.concepto)}</td><td class="r">${m(a.monto)}</td></tr>`).join('')}
+<tr class="sum"><td>Total</td><td class="r"><b>${m(M.G)}</b></td></tr></tbody></table>
+<table class="cx" style="margin-top:10px"><thead><tr><th>Doctor</th><th class="r">Efectivo que le toca</th><th class="r">% del efectivo</th><th class="r">Su parte del gasto</th><th class="r">Efectivo disponible</th></tr></thead><tbody>
+${['c', 'a'].map(k => `<tr><td>${esc2(M.docC && k === 'c' ? M.docC.nombre : M.docA.nombre)}</td><td class="r">${m(M.ef[k])}</td><td class="r">${(M.gPct[k] * 100).toFixed(1)}%</td><td class="r">−${m(M.gE[k])}</td><td class="r"><b>${m(M.ef[k] - M.gE[k])}</b></td></tr>`).join('')}</tbody></table>
+<div class="note">El gasto se reparte entre los doctores en la misma proporción del efectivo que le toca a cada uno. Baja por igual lo que le corresponde y lo que tiene en su poder, así que no cambia el saldo entre doctores.</div>` : ''}
+</div>${ft(4 + off)}</div>`;
   }
 
   // ── Anexo: servicios que se cruzaron de terminal ──
@@ -8451,10 +8576,10 @@ ${aCero ? '' : `<div class="sig"><div><b>${esc2(FULL[M.deudor])}</b>Entrega · f
 <table class="cx"><thead><tr><th>Fecha</th><th>Paciente</th><th>Servicio</th><th>Atendió</th><th>Cobró</th><th class="r">Tarjeta</th><th>Quién debe</th><th class="r">Monto</th></tr></thead><tbody>${filas}</tbody></table>
 ${ultima ? `<div class="cru" style="margin-top:12px"><div>Debe ${esc2(NM.c)} (${nC} servicio${nC === 1 ? '' : 's'})<br><b>${m(sC)}</b></div><div>Debe ${esc2(NM.a)} (${nA} servicio${nA === 1 ? '' : 's'})<br><b>${m(sA)}</b></div></div>
 <div class="tot" style="margin-top:10px"><span>${M.transf < 0.005 ? 'Cuentas a mano' : 'Transferencia neta · ' + esc2(NM[M.deudor]) + ' → ' + esc2(NM[M.acreedor])}</span><b>${m(M.transf)}</b></div>` : ''}
-</div>${ft(4 + off + h)}</div>`;
+</div>${ft(4 + off + (hayAj ? 1 : 0) + h)}</div>`;
     }
   }
-  return { html: pGas + p2 + p3 + anexos, total: totalPags, cerrado: !!cierre, fCierre };
+  return { html: pGas + p2 + p3 + pAj + anexos, total: totalPags, cerrado: !!cierre, fCierre };
 }
 
 async function exportarCierreMes(){
