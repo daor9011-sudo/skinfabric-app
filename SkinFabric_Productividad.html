@@ -3556,7 +3556,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-147';
+const APP_VERSION = 'v2026.11.30-148';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -11047,6 +11047,7 @@ async function renderConfigPersonal(){
         <label class="perm-chip cfg-p-productos-wrap ${p.permisos?.puede_alta_productos ? 'on' : ''}" title="Puede dar de alta productos de farmacia (solo eso en Configuración, sin editar)"><input type="checkbox" class="cfg-p-productos" ${p.permisos?.puede_alta_productos ? 'checked':''}/><span class="ico">🛒</span>Productos</label>
         <label class="perm-chip cfg-p-editprod-wrap ${p.permisos?.puede_editar_productos ? 'on' : ''}" title="Puede editar el catálogo de farmacia: cambiar precios y activar/desactivar productos (no eliminar)"><input type="checkbox" class="cfg-p-editprod" ${p.permisos?.puede_editar_productos ? 'checked':''}/><span class="ico">✏️</span>Editar productos</label>
         <label class="perm-chip cfg-p-cargainv-wrap ${p.permisos?.puede_cargar_inventario ? 'on' : ''}" title="Puede cargar el reporte de inventario (botón Cargar base en Inventario)"><input type="checkbox" class="cfg-p-cargainv" ${p.permisos?.puede_cargar_inventario ? 'checked':''}/><span class="ico">📦</span>Cargar inventario</label>
+        <label class="perm-chip cfg-p-salidasv-wrap ${p.permisos?.puede_salida_sin_venta ? 'on' : ''}" title="Puede ver y registrar Salidas sin venta en Inventario (producto que sale sin cobrarse)"><input type="checkbox" class="cfg-p-salidasv" ${p.permisos?.puede_salida_sin_venta ? 'checked':''}/><span class="ico">📤</span>Salida sin venta</label>
         <label class="perm-chip cfg-p-costeo-wrap ${p.permisos?.puede_costeo_skin ? 'on' : ''}" title="Puede ver y editar Costeo Skin (consumibles, costos y consumibles por procedimiento)"><input type="checkbox" class="cfg-p-costeo" ${p.permisos?.puede_costeo_skin ? 'checked':''}/><span class="ico">🧴</span>Costeo Skin</label>
         <label class="perm-chip cfg-p-papelera-wrap ${p.permisos?.puede_eliminar_papelera !== false ? 'on' : ''}"><input type="checkbox" class="cfg-p-papelera" ${p.permisos?.puede_eliminar_papelera !== false ? 'checked':''}/><span class="ico">🗑️</span>Papelera</label>
       </div>
@@ -11087,6 +11088,7 @@ async function renderConfigPersonal(){
         puede_editar_productos: card.querySelector('.cfg-p-editprod').checked,
         puede_cargar_inventario: card.querySelector('.cfg-p-cargainv').checked,
         puede_costeo_skin: card.querySelector('.cfg-p-costeo').checked,
+        puede_salida_sin_venta: card.querySelector('.cfg-p-salidasv').checked,
       };
       const ok = await catalogoActualizar('personal', id, { permisos });
       if(ok) toast('✓ Guardado');
@@ -12846,13 +12848,16 @@ function invEstado(p){
 }
 // Recepción solo consulta; entradas, conteo, mermas, lotes y mínimos son de administración (la base también lo valida).
 const invEdita = () => MI_PERFIL?.rol === 'admin';
+// Salida sin venta: admin o quien tenga el permiso (la base también lo valida en inv_producto_llevado)
+const invSalidaOk = () => invEdita() || MI_PERFIL?.permisos?.puede_salida_sin_venta === true;
 function invAplicarPermisos(){
   { const b = document.getElementById('iv-h-carga'); if(b) b.style.display = invPuedeCargar() ? '' : 'none'; }
-  document.querySelectorAll('#app-screen-inv [data-ivt="ent"], #app-screen-inv [data-ivt="conteo"], #app-screen-inv [data-ivt="llevado"]').forEach(b => b.style.display = invEdita() ? '' : 'none');
+  document.querySelectorAll('#app-screen-inv [data-ivt="ent"], #app-screen-inv [data-ivt="conteo"]').forEach(b => b.style.display = invEdita() ? '' : 'none');
+  document.querySelectorAll('#app-screen-inv [data-ivt="llevado"]').forEach(b => b.style.display = invSalidaOk() ? '' : 'none');
 }
 async function invCargar(){
   invAplicarPermisos(); invCargarUltima();
-  if(!invEdita() && (INV_TAB === 'ent' || INV_TAB === 'conteo' || INV_TAB === 'llevado')) INV_TAB = 'exist';
+  if((!invEdita() && (INV_TAB === 'ent' || INV_TAB === 'conteo')) || (!invSalidaOk() && INV_TAB === 'llevado')) INV_TAB = 'exist';
   const desde = new Date(); desde.setDate(desde.getDate() - 120);
   const d0 = isoLocal(desde);
   const [rp, rl, rm, rv] = await Promise.all([
@@ -12884,7 +12889,7 @@ function invRender(){
   if(INV_TAB === 'flash') invRenderFlash();
 }
 function invTab(t){
-  if(!invEdita() && (t === 'ent' || t === 'conteo' || t === 'llevado')) t = 'exist';
+  if((!invEdita() && (t === 'ent' || t === 'conteo')) || (!invSalidaOk() && t === 'llevado')) t = 'exist';
   INV_TAB = t;
   document.querySelectorAll('#iv-tabs button').forEach(b => b.classList.toggle('on', b.dataset.ivt === t));
   ['exist','ent','conteo','llevado','movs','flash'].forEach(v => document.getElementById('iv-v-' + v).style.display = v === t ? '' : 'none');
@@ -12977,12 +12982,12 @@ function invLlevadoPintar(){
   bus.hidden = !!p; card.hidden = !p;
   if(p){
     const c = invCostoDe(p), ex = p.existencia || 0;
-    card.innerHTML = `<div class="ico">💊</div><div class="tx"><b>${esc2(p.nombre)}</b><div class="mt">${p.dueno_id ? `<span class="sv-pill ${/alejandra/i.test(invDuenoNombre(p.dueno_id)) ? 'dra' : 'dr'}">${esc2(invDuenoCorto(p.dueno_id))}</span> ` : ''}<span class="sv-pill ${ex > 0 ? 'ok' : 'neg'}">${ex} pzas en sistema</span> <span class="sv-mut">${c ? 'costo ' + fmtMoney0(c) + ' c/IVA' : 'sin costo capturado'}</span></div></div><button type="button" class="x" id="iv-l-quitar" title="Quitar" aria-label="Quitar producto">×</button>`;
+    card.innerHTML = `<div class="ico">💊</div><div class="tx"><b>${esc2(p.nombre)}</b><div class="mt">${p.dueno_id ? `<span class="sv-pill ${/alejandra/i.test(invDuenoNombre(p.dueno_id)) ? 'dra' : 'dr'}">${esc2(invDuenoCorto(p.dueno_id))}</span> ` : ''}<span class="sv-pill ${ex > 0 ? 'ok' : 'neg'}">${ex} pzas en sistema</span> <span class="sv-mut">${!invEdita() ? '' : c ? 'costo ' + fmtMoney0(c) + ' c/IVA' : 'sin costo capturado'}</span></div></div><button type="button" class="x" id="iv-l-quitar" title="Quitar" aria-label="Quitar producto">×</button>`;
   }
   document.getElementById('iv-l-q').value = INV_LL.q;
   const q = INV_LL.q, c = p ? invCostoDe(p) : 0, ex = p ? (p.existencia || 0) : 0;
-  document.getElementById('iv-l-costo').textContent = p && c ? fmtMoney0(c * q) : '$0';
-  document.getElementById('iv-l-info').innerHTML = !p ? 'Elige un producto para ver su costo.' : (q > ex ? '<b class="sv-warn">Supera la existencia</b> · quedará como salida sin existencia' : 'costo c/IVA · sale del lote que caduca primero · no suma ingreso');
+  document.getElementById('iv-l-costo').textContent = !invEdita() ? (p ? q + (q === 1 ? ' pieza' : ' piezas') : '—') : p && c ? fmtMoney0(c * q) : '$0';
+  document.getElementById('iv-l-info').innerHTML = !p ? (invEdita() ? 'Elige un producto para ver su costo.' : 'Elige un producto.') : (q > ex ? '<b class="sv-warn">Supera la existencia</b> · quedará como salida sin existencia' : (invEdita() ? 'costo c/IVA · ' : '') + 'sale del lote que caduca primero · no suma ingreso');
   document.getElementById('iv-l-guardar').disabled = !(p && q > 0 && INV_LL.quien);
 }
 function invRenderLlevado(){
@@ -13005,8 +13010,8 @@ function invRenderLlevado(){
   const lista = [...gr.values()];
   const mes = invHoy().slice(0, 7), delMes = lista.filter(g => g.fecha.slice(0, 7) === mes);
   const totQ = delMes.reduce((a, g) => a + g.q, 0), totC = delMes.reduce((a, g) => a + g.costo, 0);
-  document.getElementById('iv-l-kpis').innerHTML = `<div><small>Salidas sin venta</small><b>${fmtMoney0(totC)}</b></div><div><small>Piezas</small><b>${totQ}</b></div>`;
-  document.getElementById('iv-l-list').innerHTML = lista.slice(0, 40).map(g => `<div class="sv-li"><span class="av ${invAvCls(g.persona)}">${esc2(invIniciales(g.quien))}</span><div><b>${esc2(prod(g.producto_id)?.nombre || '—')}</b><small>${esc2([g.quien.split(' ').slice(0, 2).join(' '), g.nota, invFC(g.fecha)].filter(Boolean).join(' · '))}</small></div><div class="c">${g.costo ? fmtMoney0(g.costo) + (g.sinCosto ? '*' : '') : '—'}<small>${g.q} pza${g.q === 1 ? '' : 's'}</small></div></div>`).join('')
+  document.getElementById('iv-l-kpis').innerHTML = `${invEdita() ? `<div><small>Salidas sin venta</small><b>${fmtMoney0(totC)}</b></div>` : ''}<div><small>Piezas</small><b>${totQ}</b></div>`;
+  document.getElementById('iv-l-list').innerHTML = lista.slice(0, 40).map(g => `<div class="sv-li"><span class="av ${invAvCls(g.persona)}">${esc2(invIniciales(g.quien))}</span><div><b>${esc2(prod(g.producto_id)?.nombre || '—')}</b><small>${esc2([g.quien.split(' ').slice(0, 2).join(' '), g.nota, invFC(g.fecha)].filter(Boolean).join(' · '))}</small></div><div class="c">${!invEdita() ? `${g.q} pza${g.q === 1 ? '' : 's'}` : (g.costo ? fmtMoney0(g.costo) + (g.sinCosto ? '*' : '') : '—') + `<small>${g.q} pza${g.q === 1 ? '' : 's'}</small>`}</div></div>`).join('')
     || '<div class="sv-vacio">Todavía no hay salidas sin venta.</div>';
 }
 async function invGuardarLlevado(){
@@ -13599,7 +13604,7 @@ async function invDescargarPDF(){
     document.addEventListener('click', e => { if(!e.target.closest('#iv-l-bus')) sug.hidden = true; });
     document.getElementById('iv-l-card').addEventListener('click', e => { if(e.target.closest('#iv-l-quitar')){ INV_LL.prod = null; invLlevadoPintar(); } });
     document.getElementById('iv-l-step').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if(b){ INV_LL.q = Math.max(1, (INV_LL.q || 1) + Number(b.dataset.d)); invLlevadoPintar(); } });
-    document.getElementById('iv-l-q').addEventListener('input', e => { const v = parseInt(e.target.value, 10); INV_LL.q = v > 0 ? v : 0; const p = invLlevadoProd(), c = p ? invCostoDe(p) : 0; document.getElementById('iv-l-costo').textContent = p && c ? fmtMoney0(c * INV_LL.q) : '$0'; document.getElementById('iv-l-guardar').disabled = !(p && INV_LL.q > 0 && INV_LL.quien); });
+    document.getElementById('iv-l-q').addEventListener('input', e => { const v = parseInt(e.target.value, 10); INV_LL.q = v > 0 ? v : 0; const p = invLlevadoProd(), c = p ? invCostoDe(p) : 0; document.getElementById('iv-l-costo').textContent = !invEdita() ? (p ? INV_LL.q + (INV_LL.q === 1 ? ' pieza' : ' piezas') : '—') : p && c ? fmtMoney0(c * INV_LL.q) : '$0'; document.getElementById('iv-l-guardar').disabled = !(p && INV_LL.q > 0 && INV_LL.quien); });
     document.getElementById('iv-l-q').addEventListener('change', invLlevadoPintar);
     document.getElementById('iv-l-who').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if(b){ INV_LL.quien = b.dataset.id; document.querySelectorAll('#iv-l-who button').forEach(x => x.classList.toggle('on', x === b)); invLlevadoPintar(); } });
     document.getElementById('iv-l-mot').addEventListener('click', e => { const b = e.target.closest('button'); if(b){ INV_LL.mot = b.dataset.m; document.querySelectorAll('#iv-l-mot button').forEach(x => x.classList.toggle('on', x === b)); if(!b.dataset.m) document.getElementById('iv-l-nota').focus(); } });
