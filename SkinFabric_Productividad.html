@@ -3625,7 +3625,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-154';
+const APP_VERSION = 'v2026.11.30-155';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -13410,19 +13410,19 @@ function invDescargarActualizado(){
   const enArchivo = p => INV_CARGA_CLAVES.has(norm(p.clave)) || INV_CARGA_CLAVES.has(norm(baseDe(p))) || String(p.claves_alt || '').split(',').some(a => a.trim() && INV_CARGA_CLAVES.has(norm(a)));
   const L = INV_P.filter(p => p.clave && ((p.existencia || 0) !== 0 || enArchivo(p))).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const limpio = p => String(p.nombre).replace(/\s*\((Dr\.|Dra\.)[^)]*\)\s*$/, '');
-  const cab = ['Clave', 'Descripción', 'Skin Fabric S.C.', 'Costo Promedio Neto', 'Precio Neto'];
+  const cab = ['Clave', 'Descripción', 'Skin Fabric S.C.', 'Costo Promedio Neto', 'Precio Neto', 'Caducidad'];   // 6ª columna = caducidad (la carga la lee de ahí)
   // La base guarda el costo SIN IVA; el reporte de Aspel lo trae CON IVA (salvo productos de tasa 0%): se regresa a ese formato para poder volver a subirlo.
   const costoAspel = p => invCostoDe(p);   // invCostoDe ya devuelve el costo con IVA (salvo tasa 0%), igual que Aspel
-  const fila = p => [baseDe(p), limpio(p), p.existencia || 0, costoAspel(p), Number(p.precio) || 0];
-  const juntos = new Map(); L.forEach(p => { const f = fila(p), k = f[0], x = juntos.get(k); if(x){ x[2] += f[2]; x[3] = x[3] || f[3]; } else juntos.set(k, f); });
+  const fila = p => { const c = p.existencia > 0 ? invProxCad(p) : null; return [baseDe(p), limpio(p), p.existencia || 0, costoAspel(p), Number(p.precio) || 0, c ? new Date(c + 'T12:00:00') : null]; };
+  const juntos = new Map(); L.forEach(p => { const f = fila(p), k = f[0], x = juntos.get(k); if(x){ x[2] += f[2]; x[3] = x[3] || f[3]; if(f[5] && (!x[5] || f[5] < x[5])) x[5] = f[5]; } else juntos.set(k, f); });
   const ahora = new Date(), f = o => new Intl.DateTimeFormat('es-MX', Object.assign({ timeZone:'America/Mexico_City' }, o)).format(ahora);
   const h24 = (+f({ hour:'2-digit', hour12:false })) % 24, txt = `Reporte generado el ${f({ day:'numeric' })} ${cap(f({ month:'long' }))}, ${f({ year:'numeric' })}, ${String(h24 % 12 || 12).padStart(2, '0')}:${f({ minute:'2-digit' }).padStart(2, '0')} ${h24 >= 12 ? 'PM' : 'AM'}`;
-  const sheet = (rows, anchos) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = anchos.map(w => ({ wch:w })); return ws; };
+  const sheet = (rows, anchos) => { const ws = XLSX.utils.aoa_to_sheet(rows, { cellDates:true }); Object.keys(ws).forEach(k => { if(k[0] !== '!' && ws[k].t === 'd') ws[k].z = 'dd/mm/yyyy'; }); ws['!cols'] = anchos.map(w => ({ wch:w })); return ws; };
   const meta = [['Reporte de inventario "Empresa de Skin Fabric"'], [txt], ['Almacenes:', ''], ['Listas de precios:', 'A'], ['Configuración utilidad:', 'Margen'], ['Generado por:', 'SKIN FABRIC (app)'], []];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, sheet(meta.concat([cab], [...juntos.values()]), [18, 58, 16, 20, 12]), 'Reporte');
-  XLSX.utils.book_append_sheet(wb, sheet([cab].concat(L.filter(p => /carlos/i.test(invDuenoNombre(p.dueno_id))).map(fila)), [18, 58, 16, 20, 12]), 'DR.');
-  XLSX.utils.book_append_sheet(wb, sheet([cab].concat(L.filter(p => /alejandra/i.test(invDuenoNombre(p.dueno_id))).map(fila)), [18, 58, 16, 20, 12]), 'DRA.');
+  XLSX.utils.book_append_sheet(wb, sheet(meta.concat([cab], [...juntos.values()]), [18, 58, 16, 20, 12, 14]), 'Reporte');
+  XLSX.utils.book_append_sheet(wb, sheet([cab].concat(L.filter(p => /carlos/i.test(invDuenoNombre(p.dueno_id))).map(fila)), [18, 58, 16, 20, 12, 14]), 'DR.');
+  XLSX.utils.book_append_sheet(wb, sheet([cab].concat(L.filter(p => /alejandra/i.test(invDuenoNombre(p.dueno_id))).map(fila)), [18, 58, 16, 20, 12, 14]), 'DRA.');
   XLSX.writeFile(wb, `inventario_actualizado_${isoLocal(new Date())}.xlsx`);
 }
 
@@ -13453,7 +13453,7 @@ async function invDescargarExcel(){
       orden.forEach((p, i) => {
         const r = 5 + i, cu = invCostoDe(p), pc = invProxCad(p), z = i % 2 ? ZEBRA : null;
         const vals = [p.clave || '', p.nombre, p.grupo || 'Otras marcas', invDuenoCorto(p.dueno_id), p.existencia || 0, p.stock_minimo, pc ? new Date(pc + 'T12:00:00') : null, cu || null, { formula:`IF(OR(E${r}<=0,H${r}=\"\"),0,E${r}*H${r})`, result:(p.existencia > 0 && cu) ? Math.round(p.existencia * cu * 100) / 100 : 0 }, Number(p.precio) || null];
-        vals.forEach((v, j) => { const c = ws.getCell(r, j + 1); c.value = v; c.font = { name:F, size:10, bold:j === 1, color:{ argb:j === 4 && p.existencia < 0 ? 'FFB42A2A' : 'FF0B1628' } }; c.border = { bottom:fino }; if(z) c.fill = fill(z); if(j >= 4) c.alignment = { horizontal:'center' }; if(j === 7 || j === 8 || j === 9){ c.numFmt = MX; c.alignment = { horizontal:'right' }; } if(j === 6) c.numFmt = FEC; });
+        vals.forEach((v, j) => { const c = ws.getCell(r, j + 1); c.value = v; c.font = { name:F, size:10, bold:j === 1, color:{ argb:j === 4 && p.existencia < 0 ? 'FFB42A2A' : 'FF0B1628' } }; c.border = { bottom:fino }; if(z) c.fill = fill(z); if(j >= 4) c.alignment = { horizontal:'center' }; if(j === 7 || j === 8 || j === 9){ c.numFmt = MX; c.alignment = { horizontal:'right' }; } if(j === 6){ c.numFmt = FEC; if(pc && p.existencia > 0){ const col = { x:['FFF2C2C2','FF5C1010'], n:['FFFAD9D9','FF9B1C1C'], r:['FFFDEAEA','FFC53030'], a:['FFFFF6DC','FFB7791F'], v:['FFEEF9F2','FF2F855A'] }[invSem(pc).k]; c.fill = fill(col[0]); c.font = { name:F, size:10, bold:true, color:{ argb:col[1] } }; } } });
       });
       const rt = 5 + orden.length, f1 = 5, f2 = Math.max(5, rt - 1);
       ws.getCell(rt, 2).value = 'TOTAL · ' + orden.length + ' productos';
