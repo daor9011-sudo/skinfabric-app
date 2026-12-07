@@ -3111,7 +3111,10 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
           <button type="button" class="pill on" data-f="todos">Todos</button>
           <button type="button" class="pill" data-f="con">Con existencia</button>
           <button type="button" class="pill" data-f="agot">Agotados</button>
-          <button type="button" class="pill" data-f="cad">⏳ Caducan ≤ 90 días</button>
+          <button type="button" class="pill" data-f="sx">⛔ Caducados</button>
+          <button type="button" class="pill" data-f="sr">🔴 Rojo ≤ 6 m</button>
+          <button type="button" class="pill" data-f="sa">🟡 Amarillo ≤ 12 m</button>
+          <button type="button" class="pill" data-f="sv">🟢 Verde</button>
           <button type="button" class="pill" data-f="min">⚠ Bajo mínimo</button>
           <button type="button" class="pill" data-f="inact">🚫 Sin activar para venta</button>
           <select id="iv-grupo"><option value="">Todas las marcas</option></select>
@@ -3615,7 +3618,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-151';
+const APP_VERSION = 'v2026.11.30-152';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -12911,7 +12914,22 @@ const invHoy = () => isoLocal(new Date());
 const invDias = iso => Math.round((new Date(iso + 'T12:00:00') - new Date(invHoy() + 'T12:00:00')) / 864e5);
 const invFC = iso => iso ? fmtFechaCorta(iso) : '—';
 const invTipo = { inicial:'📥 Carga inicial', entrada:'🚚 Entrada', venta:'🛒 Venta', ajuste:'🧮 Ajuste', merma:'🗑 Merma', llevado:'📤 Salida sin venta', devolucion:'↩️ Devolución', regreso:'↩️ Regreso de salida' };
+// Semáforo de caducidades (PCPS: primeras caducidades, primeras salidas). Rojo: caduca en 6 meses o menos · Amarillo: de 6 a 12 meses · Verde: más de 12 meses. Cambia aquí los umbrales (en días).
+const INV_SEM = { rojo: 183, amarillo: 365 };
+function invSem(iso){
+  if(!iso) return null;
+  const d = invDias(iso);
+  return { d, k: d < 0 ? 'x' : d <= INV_SEM.rojo ? 'r' : d <= INV_SEM.amarillo ? 'a' : 'v' };
+}
+function invFCad(iso){ const f = new Date(iso + 'T12:00:00'), u = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(); return f.getDate() === u ? iso.slice(5, 7) + '/' + iso.slice(0, 4) : invFC(iso); }
 function invCadChip(iso){
+  const s = invSem(iso);
+  if(!s) return '<span class="iv-mut">—</span>';
+  const cuando = s.k === 'x' ? 'caducó' : s.d < 60 ? s.d + ' d' : Math.round(s.d / 30.4) + ' m';
+  const cls = { x:'r', r:'r', a:'a', v:'g' }[s.k], ico = { x:'⛔', r:'🔴', a:'🟡', v:'🟢' }[s.k], tt = { x:'Caducado', r:'Rojo: caduca en 6 meses o menos', a:'Amarillo: de 6 a 12 meses', v:'Verde: más de 12 meses' }[s.k];
+  return `<span class="iv-ch ${cls}" title="${tt}">${ico} ${invFCad(iso)} · ${cuando}</span>`;
+}
+function invCadChipOld(iso){
   if(!iso) return '<span class="iv-mut">—</span>';
   const d = invDias(iso);
   if(d < 0) return `<span class="iv-ch r">⛔ Caducó ${invFC(iso)}</span>`;
@@ -12936,6 +12954,7 @@ function invConIva(p, c){ c = Number(c) || 0; return c && p && p.costo_incluye_i
 function invCostoDe(p){ const l = invLotesDe(p.id).filter(x => Number(x.costo_unitario) > 0).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0]; return l ? invConIva(p, l.costo_unitario) : 0; }
 function invValor(p){ return Math.max(0, p.existencia || 0) * invCostoDe(p); }
 const invEsCad = p => { const c = invProxCad(p); return !!c && invDias(c) <= 90; };
+const invSemDe = p => { const c = p.existencia > 0 ? invProxCad(p) : null; const s = c ? invSem(c) : null; return s ? s.k : null; };
 const invEsMin = p => p.stock_minimo != null && (p.existencia || 0) > 0 && p.existencia <= p.stock_minimo;
 const invEsAgot = p => (p.existencia || 0) <= 0;
 function invEstado(p){
@@ -13005,23 +13024,25 @@ function invRenderExist(){
   const pzas = conEx.reduce((a, p) => a + p.existencia, 0);
   const lotesCad = INV_L.filter(l => baseIds.has(l.producto_id) && l.cantidad > 0 && l.caducidad && invDias(l.caducidad) <= 90);
   const venc = lotesCad.filter(l => invDias(l.caducidad) < 0);
+  const semL = { x:{ lotes:0, q:0 }, r:{ lotes:0, q:0 }, a:{ lotes:0, q:0 }, v:{ lotes:0, q:0 }, s:{ lotes:0, q:0 } };
+  INV_L.filter(l => baseIds.has(l.producto_id) && l.cantidad > 0 && l.lote !== 'Sin existencia').forEach(l => { const k = l.caducidad ? invSem(l.caducidad).k : 's'; semL[k].lotes++; semL[k].q += l.cantidad; });
   const vc = conEx.reduce((a, p) => a + invValor(p), 0), sinCosto = conEx.filter(p => !invCostoDe(p)).length;
   const agot = base.filter(p => p.activo && invEsAgot(p)), min = base.filter(invEsMin), neg = base.filter(p => (p.existencia || 0) < 0);
   const inact = conEx.filter(p => !p.activo);
   const nom = id => INV_P.find(p => p.id === id)?.nombre || '';
   document.getElementById('iv-alertas').innerHTML = `
-    <div class="r" data-f="cad"><span class="i">⛔</span><div><b>${venc.length} lote${venc.length === 1 ? '' : 's'} caducado${venc.length === 1 ? '' : 's'}</b>${venc.length ? esc2(venc.slice(0, 2).map(l => nom(l.producto_id)).join(', ')) + ' · dales baja como merma' : 'Nada caducado en anaquel'}</div></div>
-    <div class="a" data-f="cad"><span class="i">⏳</span><div><b>${lotesCad.length - venc.length} lote${lotesCad.length - venc.length === 1 ? '' : 's'} caducan en ≤ 90 días</b>${lotesCad.reduce((a, l) => a + (invDias(l.caducidad) >= 0 ? l.cantidad : 0), 0)} piezas · véndelos primero</div></div>
+    <div class="r" data-f="sx"><span class="i">⛔</span><div><b>${venc.length} lote${venc.length === 1 ? '' : 's'} caducado${venc.length === 1 ? '' : 's'}</b>${venc.length ? esc2(venc.slice(0, 2).map(l => nom(l.producto_id)).join(', ')) + ' · dales baja como merma' : 'Nada caducado en anaquel'}</div></div>
+    <div class="a" data-f="sr"><span class="i">🔴</span><div><b>${semL.r.lotes} en rojo · ${semL.a.lotes} en amarillo</b>${semL.r.q} pzas caducan en ≤ 6 meses · véndelas primero</div></div>
     <div class="b" data-f="${min.length ? 'min' : 'agot'}"><span class="i">📉</span><div><b>${min.length} bajo mínimo · ${agot.length} agotados</b>${neg.length ? neg.length + ' vendidos sin existencia' : 'Revisa qué pedir'}</div></div>
     <div class="p" data-f="inact"><span class="i">🚫</span><div><b>${inact.length} con piezas pero sin activar</b>No salen en Registro: ponles precio en Configuración</div></div>`;
   document.getElementById('iv-kpis').innerHTML = `
     <div class="iv-kpi"><div class="l">Productos con existencia</div><div class="v">${conEx.length}</div><div class="s">de ${base.length} ${filtrado ? 'con este filtro' : 'en inventario'}</div></div>
     <div class="iv-kpi k2"><div class="l">Piezas en mostrador</div><div class="v">${pzas}</div><div class="s">${new Set(conEx.map(p => p.grupo)).size} marcas</div></div>
-    <div class="iv-kpi k3"><div class="l">Por caducar (≤ 90 días)</div><div class="v">${lotesCad.reduce((a, l) => a + l.cantidad, 0)} pzas</div><div class="s">${lotesCad.length} lotes</div></div>
+    <div class="iv-kpi k3"><div class="l">Semáforo de caducidad (pzas)</div><div class="v" style="font-size:19px">🔴 ${semL.x.q + semL.r.q} · 🟡 ${semL.a.q} · 🟢 ${semL.v.q}</div><div class="s">${semL.s.q ? semL.s.q + ' pzas sin fecha de caducidad' : 'todas con fecha'}${semL.x.q ? ' · ' + semL.x.q + ' ya caducadas' : ''}</div></div>
     <div class="iv-kpi k4"><div class="l">Valor a costo (con IVA)</div><div class="v">${vc ? fmtMoney0(vc) : '—'}</div><div class="s">${sinCosto ? sinCosto + ' productos sin costo · se llena con Entradas' : 'todos con costo'}</div></div>`;
-  const rows = INV_P.filter(p => INV_F === 'todos' || (INV_F === 'con' && p.existencia > 0) || (INV_F === 'agot' && p.activo && invEsAgot(p)) || (INV_F === 'cad' && p.existencia > 0 && invEsCad(p)) || (INV_F === 'min' && invEsMin(p)) || (INV_F === 'inact' && !p.activo && p.existencia > 0))
+  const rows = INV_P.filter(p => INV_F === 'todos' || (INV_F === 'con' && p.existencia > 0) || (INV_F === 'agot' && p.activo && invEsAgot(p)) || (INV_F === 'cad' && p.existencia > 0 && invEsCad(p)) || (['sx','sr','sa','sv'].includes(INV_F) && invSemDe(p) === INV_F.slice(1)) || (INV_F === 'min' && invEsMin(p)) || (INV_F === 'inact' && !p.activo && p.existencia > 0))
     .filter(p => !g || (p.grupo || 'Otras marcas') === g).filter(p => !du || (du === '_none' ? !p.dueno_id : p.dueno_id === du)).filter(p => !q || normalizar(p.nombre).includes(q))
-    .sort((a, b) => (INV_F === 'cad' ? (invProxCad(a) || '9').localeCompare(invProxCad(b) || '9') : 0) || ((b.existencia > 0) - (a.existencia > 0)) || (a.grupo || '').localeCompare(b.grupo || '') || a.nombre.localeCompare(b.nombre));
+    .sort((a, b) => (INV_F === 'cad' || ['sx','sr','sa','sv'].includes(INV_F) ? (invProxCad(a) || '9').localeCompare(invProxCad(b) || '9') : 0) || ((b.existencia > 0) - (a.existencia > 0)) || (a.grupo || '').localeCompare(b.grupo || '') || a.nombre.localeCompare(b.nombre));
   document.getElementById('iv-tb').innerHTML = rows.map(p => {
     const nl = invLotesDe(p.id).filter(l => l.cantidad > 0).length, c = invCostoDe(p);
     return `<tr class="clk" data-id="${esc2(p.id)}"><td class="c1"><div class="iv-pn">${esc2(p.nombre)}<small>${esc2(p.grupo || 'Otras marcas')}${p.dueno_id ? ' · ' + esc2(invDuenoCorto(p.dueno_id)) : ''}${nl > 1 ? ' · ' + nl + ' lotes' : ''}</small></div></td>
@@ -13268,6 +13289,16 @@ function invPintarUltima(){
   el.innerHTML = `🕒 <span>Última actualización del inventario: <b>${esc2(invFmtCorte(INV_ULT.corte))}</b> (${cuando})${INV_ULT.usuario_nombre ? ` · cargó <b>${esc2(INV_ULT.usuario_nombre)}</b>` : ''}</span>`;
 }
 // Lee el archivo exactamente como sale de Aspel: hoja "Reporte" (con la fecha y hora de generación), "DR." y "DRA.".
+// CADUCIDAD del reporte: Aspel la entrega por mes (día 1). La fecha impresa en el empaque vale hasta el último día de ese mes.
+function invCadReporte(v){
+  let d = null;
+  if(v instanceof Date) d = v;
+  else if(typeof v === 'number' && v > 20000 && v < 80000) d = new Date(Math.round((v - 25569) * 864e5));
+  else if(typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v.trim())) d = new Date(v.trim().slice(0, 10) + 'T12:00:00Z');
+  if(!d || isNaN(d)) return null;
+  const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
+  return `${y}-${String(m).padStart(2, '0')}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+}
 function invParseReporte(buf, nombre){
   const wb = XLSX.read(buf, { type:'array' }), norm = s => String(s == null ? '' : s).trim().toUpperCase().replace(/\.$/, '');
   const sh = {}; wb.SheetNames.forEach(n => { sh[norm(n)] = wb.Sheets[n]; });
@@ -13289,7 +13320,7 @@ function invParseReporte(buf, nombre){
   const prods = [], malas = [];
   rep.slice(hi + 1).forEach((r, i) => { if(!r || r[0] == null || String(r[0]).trim() === '') return;
     if(r[2] != null && !Number.isFinite(Number(r[2]))) malas.push(hi + 2 + i);
-    prods.push({ clave:String(r[0]).trim(), inv:num(r[2]), costo:num(r[3]) }); });
+    prods.push({ clave:String(r[0]).trim(), inv:num(r[2]), costo:num(r[3]), cad:invCadReporte(r[5]) }); });
   if(malas.length) throw new Error('La existencia no es un número en los renglones: ' + malas.slice(0, 8).join(', ') + '.');
   if(!prods.length) throw new Error('La hoja “Reporte” no trae productos.');
   const hoja = n => { const rows = filas(n), h = cab(rows); if(h < 0) throw new Error('La hoja “' + n + '.” no tiene el encabezado “Clave”.');
@@ -13358,7 +13389,7 @@ function invCargaResultado(r, c){
   const k = (n, l, cls) => `<div class="ivc-kpi ${cls || ''}"><b>${n}</b><span>${l}</span></div>`;
   invCargaPintar('✅ Inventario actualizado', `
     <p class="ivc-sub">Reporte del <b>${esc2(invFmtCorte(r.corte || c.corte))}</b>${INV_ULT && INV_ULT.usuario_nombre ? ' · cargó <b>' + esc2(INV_ULT.usuario_nombre) + '</b>' : ''}</p>
-    <div class="ivc-kpis">${k(r.ajustados || 0, 'productos ajustados', 'n')}${k(r.productos_con_existencia || 0, 'productos con existencia', 't')}${k((r.piezas_totales || 0).toLocaleString('es-MX'), 'piezas en total', 'a')}${r.duenos_cambiados ? k(r.duenos_cambiados, 'cambiaron de dueño', 'p') : ''}${k(r.costos_actualizados || 0, 'costos actualizados', 'n')}</div>
+    <div class="ivc-kpis">${k(r.ajustados || 0, 'productos ajustados', 'n')}${k(r.productos_con_existencia || 0, 'productos con existencia', 't')}${k((r.piezas_totales || 0).toLocaleString('es-MX'), 'piezas en total', 'a')}${r.caducidades ? k(r.caducidades, 'lotes con caducidad nueva', 'p') : ''}${r.duenos_cambiados ? k(r.duenos_cambiados, 'cambiaron de dueño', 'p') : ''}${k(r.costos_actualizados || 0, 'costos actualizados', 'n')}</div>
     ${docs.length ? `<div class="ivc-docs">${docs.map(d => `<span><b>${esc2(d.doctor)}</b> · ${d.productos} productos · ${d.piezas} pzas</span>`).join('')}</div>` : ''}
     ${camb.length ? `<h4 class="ivc-h">Cambios aplicados</h4><div class="ivc-tw"><table class="ivc-t"><thead><tr><th>Producto</th><th class="n">Antes</th><th class="n">Ahora</th></tr></thead><tbody>${camb.map(x => `<tr><td>${esc2(x.producto)}</td><td class="n">${x.antes}</td><td class="n"><b>${x.despues}</b></td></tr>`).join('')}</tbody></table></div>` : invCajaMsg('g', '👌 El sistema ya coincidía con el reporte: no hubo que ajustar ningún producto.')}
     ${adv.length ? `<h4 class="ivc-h">Avisos</h4>${invCajaMsg('a', '<ul>' + adv.map(a => '<li>' + esc2(a.texto || a) + '</li>').join('') + '</ul>')}` : ''}`,
