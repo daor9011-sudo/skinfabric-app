@@ -1723,6 +1723,14 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 .iv-pn{font-weight:700;color:var(--navy)}.iv-pn small{display:block;font-weight:600;color:var(--g6);font-size:11px;margin-top:1px}
 .iv-q{font-family:var(--font-d);font-weight:800;font-size:16px;color:var(--navy)}.iv-q.z{color:var(--g4)}.iv-q.neg{color:#C53030}
 .iv-ch{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.iv-cb{min-width:150px;max-width:230px}
+.iv-cb .t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12px;margin-bottom:4px}
+.iv-cb .t b{font-weight:800;color:var(--navy)}.iv-cb .t span{font-weight:800;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.iv-cb .bar{position:relative;height:9px;border-radius:999px;background:rgba(255,255,255,.85);box-shadow:inset 0 0 0 1px rgba(11,22,40,.12);overflow:hidden}
+.iv-cb .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--cb)}
+.iv-cb .bar::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 24.4%,rgba(255,255,255,.95) 24.4% 25.4%,transparent 25.4% 49.6%,rgba(255,255,255,.95) 49.6% 50.6%,transparent 50.6%)}
+.iv-cb.x{--cb:#5C1010;--ct:#5C1010}.iv-cb.n{--cb:#9B1C1C;--ct:#9B1C1C}.iv-cb.r{--cb:#E53E3E;--ct:#C53030}.iv-cb.a{--cb:#E0A526;--ct:#9A6A0B}.iv-cb.v{--cb:#38A169;--ct:#2F855A}
+.iv-cb .t span{color:var(--ct)}
 .iv-ch.r{background:#FDE8E8;color:#C53030}.iv-ch.n{background:#9B1C1C;color:#fff}.iv-ch.a{background:#FEF3D7;color:#B7791F}.iv-ch.g{background:#E3F5EA;color:#2F855A}.iv-ch.b{background:#E6ECFB;color:#2B4C9E}.iv-ch.x{background:var(--g1);color:var(--g6)}.iv-ch.p{background:#EFE6F8;color:#6A3691}
 .iv-mut{color:var(--g4)}
 .iv-split{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;align-items:start}
@@ -1891,7 +1899,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
   .iv-fil input[type=text]{margin-left:0;min-width:0;width:100%}
   .iv-t.cards thead{display:none}.iv-t.cards,.iv-t.cards tbody{display:block}
   .iv-t.cards tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;border:1px solid var(--g2);border-left:4px solid var(--teal);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}
-  .iv-t.cards td{border:0;padding:2px 0;min-width:0}.iv-t.cards td.hm{display:none}.iv-t.cards td.c1{grid-column:1/-1}
+  .iv-t.cards td{border:0;padding:2px 0;min-width:0}.iv-t.cards td.hm{display:none}.iv-t.cards td.c1{grid-column:1/-1}.iv-t.cards td.cd{grid-column:1/-1}.iv-t.cards .iv-cb{max-width:none}.iv-t.cards tbody tr[class*="sem-"]{background:var(--sb);border-left-color:var(--ss)}.iv-t.cards tbody tr.clk[class*="sem-"] td,.iv-t.cards tbody tr.clk[class*="sem-"]:hover td{background:transparent}.iv-t.cards tbody tr[class*="sem-"] td:first-child{box-shadow:none}
   .iv-t.cards td.n{text-align:right}
   .fr-top .r{margin-left:0;width:100%}.fr-top .r .btn-sm{flex:1;justify-content:center}
 }
@@ -3128,7 +3136,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
           <select id="iv-dueno"><option value="">Todos los dueños</option></select>
           <input type="text" id="iv-q" placeholder="🔎 Buscar producto…" autocomplete="off"/>
         </div>
-        <div class="iv-tw"><table class="iv-t cards"><thead><tr><th>Producto</th><th class="n">Existencia</th><th class="n">Mínimo</th><th>Caducidad próxima</th><th class="n">Costo c/ IVA</th><th class="n">Valor a costo</th><th>Estado</th></tr></thead><tbody id="iv-tb"></tbody></table></div>
+        <div class="iv-tw"><table class="iv-t cards"><thead><tr><th>Producto</th><th class="n">Existencia</th><th class="n">Mínimo</th><th>Caducidad · días restantes</th><th class="n">Costo c/ IVA</th><th class="n">Valor a costo</th><th>Estado</th></tr></thead><tbody id="iv-tb"></tbody></table></div>
       </div>
 
       <div id="iv-v-ent" style="display:none">
@@ -3625,7 +3633,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-155';
+const APP_VERSION = 'v2026.11.30-156';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -12936,6 +12944,15 @@ function invCadChip(iso){
   const cls = { x:'r', n:'n', r:'r', a:'a', v:'g' }[s.k], ico = { x:'⛔', n:'🛑', r:'🔴', a:'🟡', v:'🟢' }[s.k], tt = { x:'Caducado', n:'No vender: caduca en menos de 3 meses', r:'Rojo: caduca en 3 a 6 meses', a:'Amarillo: de 6 a 12 meses', v:'Verde: más de 12 meses' }[s.k];
   return `<span class="iv-ch ${cls}" title="${tt}">${ico} ${invFCad(iso)} · ${cuando}</span>`;
 }
+// Caducidad con cuenta de días restantes y barra de tiempo (barra llena = 12 meses o más; las marcas blancas son los cortes de 3 y 6 meses).
+function invCadBarra(iso){
+  const s = invSem(iso);
+  if(!s) return '<span class="iv-mut">—</span>';
+  const pct = s.d < 0 ? 0 : Math.max(5, Math.min(100, Math.round(s.d / INV_SEM.amarillo * 100)));
+  const txt = s.k === 'x' ? 'Caducó hace ' + (-s.d) + ' d' : s.d === 0 ? 'Caduca hoy' : s.d + (s.d === 1 ? ' día' : ' días');
+  const tt = { x:'⛔ Caducado', n:'🛑 No vender: caduca en menos de 3 meses', r:'🔴 Rojo: caduca en 3 a 6 meses', a:'🟡 Amarillo: de 6 a 12 meses', v:'🟢 Verde: más de 12 meses' }[s.k];
+  return `<div class="iv-cb ${s.k}" title="${tt}"><div class="t"><b>${invFCad(iso)}</b><span>${txt}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+}
 function invCadChipOld(iso){
   if(!iso) return '<span class="iv-mut">—</span>';
   const d = invDias(iso);
@@ -13056,7 +13073,7 @@ function invRenderExist(){
     return `<tr class="clk${sk ? ' sem-' + sk : ''}" data-id="${esc2(p.id)}"><td class="c1"><div class="iv-pn">${esc2(p.nombre)}<small>${esc2(p.grupo || 'Otras marcas')}${p.dueno_id ? ' · ' + esc2(invDuenoCorto(p.dueno_id)) : ''}${nl > 1 ? ' · ' + nl + ' lotes' : ''}</small></div></td>
       <td class="n"><span class="iv-q ${p.existencia > 0 ? '' : p.existencia < 0 ? 'neg' : 'z'}">${p.existencia || 0}</span> <span class="iv-mut" style="font-size:11px">pzas</span></td>
       <td class="n hm">${p.stock_minimo != null ? p.stock_minimo : '<span class="iv-mut">—</span>'}</td>
-      <td>${p.existencia > 0 ? invCadChip(invProxCad(p)) : '<span class="iv-mut">—</span>'}</td>
+      <td class="cd">${p.existencia > 0 ? invCadBarra(invProxCad(p)) : '<span class="iv-mut">—</span>'}</td>
       <td class="n hm">${c ? fmtMoney0(c) : '<span class="iv-mut">—</span>'}</td>
       <td class="n hm"><b>${p.existencia > 0 && c ? fmtMoney0(invValor(p)) : '—'}</b></td>
       <td>${invEstado(p)}</td></tr>`;
