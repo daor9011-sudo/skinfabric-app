@@ -3136,7 +3136,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
           <select id="iv-dueno"><option value="">Todos los dueños</option></select>
           <input type="text" id="iv-q" placeholder="🔎 Buscar producto…" autocomplete="off"/>
         </div>
-        <div class="iv-tw"><table class="iv-t cards"><thead><tr><th>Producto</th><th class="n">Existencia</th><th class="n">Mínimo</th><th>Caducidad · días restantes</th><th class="n">Costo c/ IVA</th><th class="n">Valor a costo</th><th>Estado</th></tr></thead><tbody id="iv-tb"></tbody></table></div>
+        <div class="iv-tw"><table class="iv-t cards"><thead><tr><th>Producto</th><th class="n">Existencia</th><th class="n">Mínimo</th><th class="n">Costo c/ IVA</th><th class="n">Valor a costo</th><th>Estado</th><th>Caducidad · días restantes</th></tr></thead><tbody id="iv-tb"></tbody></table></div>
       </div>
 
       <div id="iv-v-ent" style="display:none">
@@ -3633,7 +3633,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-156';
+const APP_VERSION = 'v2026.11.30-157';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -13073,10 +13073,10 @@ function invRenderExist(){
     return `<tr class="clk${sk ? ' sem-' + sk : ''}" data-id="${esc2(p.id)}"><td class="c1"><div class="iv-pn">${esc2(p.nombre)}<small>${esc2(p.grupo || 'Otras marcas')}${p.dueno_id ? ' · ' + esc2(invDuenoCorto(p.dueno_id)) : ''}${nl > 1 ? ' · ' + nl + ' lotes' : ''}</small></div></td>
       <td class="n"><span class="iv-q ${p.existencia > 0 ? '' : p.existencia < 0 ? 'neg' : 'z'}">${p.existencia || 0}</span> <span class="iv-mut" style="font-size:11px">pzas</span></td>
       <td class="n hm">${p.stock_minimo != null ? p.stock_minimo : '<span class="iv-mut">—</span>'}</td>
-      <td class="cd">${p.existencia > 0 ? invCadBarra(invProxCad(p)) : '<span class="iv-mut">—</span>'}</td>
       <td class="n hm">${c ? fmtMoney0(c) : '<span class="iv-mut">—</span>'}</td>
       <td class="n hm"><b>${p.existencia > 0 && c ? fmtMoney0(invValor(p)) : '—'}</b></td>
-      <td>${invEstado(p)}</td></tr>`;
+      <td>${invEstado(p)}</td>
+      <td class="cd">${p.existencia > 0 ? invCadBarra(invProxCad(p)) : '<span class="iv-mut">—</span>'}</td></tr>`;
   }).join('') || '<tr><td colspan="7" class="iv-empty">Nada por aquí 🎉</td></tr>';
   document.querySelectorAll('#iv-fil .pill').forEach(b => b.classList.toggle('on', b.dataset.f === INV_F));
 }
