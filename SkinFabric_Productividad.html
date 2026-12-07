@@ -160,6 +160,46 @@ body.rol-cosm #cierre-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!importa
 .s3-segment button{font-family:var(--font-b);border:none;background:none;color:var(--g6);padding:8px 16px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;transition:.15s;display:flex;align-items:center;gap:6px}
 .s3-segment button.navact{background:#fff;color:var(--navy);box-shadow:0 3px 10px rgba(11,22,40,.16),0 0 0 1px rgba(42,191,191,.15)}
 .s3-segment button.locked{opacity:.35;cursor:not-allowed}
+/* ══════════ Marquesinas (avisos desplazables bajo el encabezado) ══════════ */
+#mq-host:empty{display:none}
+#mq-host{margin:-4px -2px 14px;border-radius:14px;overflow:hidden;box-shadow:0 6px 18px -10px rgba(11,22,40,.35)}
+.mq{position:relative;display:flex;align-items:stretch;overflow:hidden;font-size:13.5px;font-weight:600;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.08)}
+.mq:last-of-type{border-bottom:0}
+.mq .tag{flex:none;display:flex;align-items:center;gap:7px;padding:0 14px;font:800 11px var(--font-b);letter-spacing:.9px;text-transform:uppercase;z-index:2}
+.mq .win{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%)}
+.mq .track{display:inline-flex;white-space:nowrap;padding:10px 0;animation:mq var(--dur,70s) linear infinite;will-change:transform}
+.mq:hover .track,.mq:focus-within .track{animation-play-state:paused}
+.mq .it{display:inline-flex;align-items:center;gap:8px;padding:0 22px}
+.mq .it::after{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.4;margin-left:22px}
+.mq .it b{font-weight:800}
+.mq .go{flex:none;display:flex;align-items:center;padding:0 14px;font:700 12px var(--font-b);z-index:2;border:0;background:transparent;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.mq.a{background:var(--navy2);color:#fff}.mq.a .tag{background:var(--teal);color:#05202a}.mq.a .go{background:var(--navy2)}
+.mq.b{background:#14243d;color:#F7E3B5}.mq.b .tag{background:#F2B84B;color:#2a1d02}.mq.b .go{background:#14243d}.mq.b .it b{color:#fff}
+.mqd{display:none;padding:18px 18px 20px;background:#fff;border-bottom:1px solid var(--g2)}
+.mqd.on{display:block}
+.mqd.f{background:#fffaf0}
+.mqd h3{font-family:var(--font-d);font-size:18px;margin:0 0 2px}
+.mqd .lead{color:var(--g6);font-size:13px;margin:0 0 14px}
+.mqd .big{font-family:var(--font-d);font-size:32px;font-weight:800;letter-spacing:-.5px}
+.mqd .txt{margin-top:6px;font-size:13px;color:var(--g6);max-width:560px;line-height:1.5}
+.mqd .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.mqd .sem{border:1.5px solid var(--g2);border-radius:14px;padding:14px 16px}
+.mqd .sem h4{font-family:var(--font-d);font-size:14px;margin:0 0 2px}
+.mqd .sem .q{font-size:12.5px;color:var(--g6);margin:0 0 10px}
+.mqd .dias{display:flex;gap:8px;flex-wrap:wrap}
+.mqd .d{border-radius:12px;background:var(--g1);padding:8px 12px;min-width:74px;text-align:center}
+.mqd .d small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--g6)}
+.mqd .d b{font-family:var(--font-d);font-size:20px;display:block;line-height:1.1}
+.mqd .d span{font-size:11.5px;font-weight:600}
+.mqd .d.x{background:#fdeeee}.mqd .d.x b,.mqd .d.x small,.mqd .d.x span{color:#b4423f}
+.mqd .d.ext{background:var(--teal-soft)}
+.mqd .notas{margin-top:14px;display:grid;gap:8px;font-size:13px}
+.mqd .notas p{display:flex;gap:9px;align-items:flex-start;margin:0}
+.mqd .pend{display:inline-block;background:#fff6e0;color:#8a5a00;border-radius:99px;padding:1px 9px;font-size:11.5px;font-weight:700}
+.mqd .cerrar{margin-top:14px;border:1.5px solid var(--g2);background:#fff;border-radius:99px;padding:7px 14px;font:600 12.5px var(--font-b);cursor:pointer;color:var(--navy)}
+@media (max-width:720px){.mqd .cols{grid-template-columns:1fr}.mq .go{display:none}}
+@media (prefers-reduced-motion:reduce){.mq .track{animation:none;flex-wrap:wrap;white-space:normal}.mq .track>span:nth-child(2){display:none}.mq .win{-webkit-mask-image:none;mask-image:none}}
 /* ══════════ Menú lateral: riel de íconos (escritorio) y barra inferior (celular) ══════════
    Los botones de .s3-segment siguen siendo la fuente de verdad (permisos, bloqueos y clics); el riel los refleja. */
 .s3-navrow{display:none!important}
@@ -2394,6 +2434,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
   <div id="rail-scr" hidden></div><div id="rail-sheet" hidden></div>
 
   <main class="appmain">
+    <div id="mq-host"></div>
     <div class="card screen2 act" id="app-screen-registro">
       <div class="tab-title"><span>📝 Registrar Consulta / Servicio</span></div>
       <div class="form-grid" id="reg-form-grid">
@@ -3567,7 +3608,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-149';
+const APP_VERSION = 'v2026.11.30-150';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -3869,6 +3910,7 @@ function entrarAlShell(perfil){
   document.getElementById('hist-btn-vaciar-papelera').style.display = window.MI_PUEDE_ELIMINAR_PAPELERA ? '' : 'none';
 
   cargarCatalogos();
+  cargarMarquesinas();
   iniciarRealtime();
 }
 
@@ -3929,6 +3971,7 @@ document.getElementById('btn-refresh').addEventListener('click', async function(
   if(!MI_PERFIL || btn.disabled) return;
   btn.disabled = true; btn.style.opacity = '.55';
   try{ await cargarCatalogos(); }catch(e){ console.error('[SkinFabric] Error recargando catálogos:', e); }
+  cargarMarquesinas();
   iniciarRealtime();
   refrescarPantallaActivaPorRealtime();
   setTimeout(()=>{ btn.disabled = false; btn.style.opacity = ''; toast('Datos actualizados'); }, 700);
@@ -5562,6 +5605,42 @@ function fmtMoney(v){ return '$' + Number(v||0).toLocaleString('es-MX',{minimumF
 const PAGO_ICON = { Efectivo:'💵', Tarjeta:'💳', 'Tarjeta Crédito':'💳', 'Tarjeta Débito':'💳', Transferencia:'🏦', Cortesía:'🎁', AMEX:'💳', Amex:'💳' };
 function iconoPago(medio){ return medio ? (PAGO_ICON[medio] || '💰') + ' ' : ''; }
 
+
+// ── Marquesinas: avisos desplazables (texto y permisos viven en la tabla marquesinas; la base filtra por rol y vigencia) ──
+const MQ_DETALLE = {
+  fin_anio_2026: () => `<h3>Horario de fin de año</h3><p class="lead">Las consultas bajan en diciembre y enero: horas reducidas y descansos. El 7 de enero se retoma todo de forma habitual.</p>
+    <div class="cols"><div class="sem"><h4>Primera fecha · Dayana y Karla</h4><p class="q">Del 23 al 30 de diciembre</p><div class="dias">
+      <div class="d"><small>Mié</small><b>23</b><span>10 a 4</span></div><div class="d x"><small>Jue</small><b>24</b><span>Cerrado</span></div><div class="d x"><small>Vie</small><b>25</b><span>Cerrado</span></div>
+      <div class="d"><small>Sáb</small><b>26</b><span>10 a 1</span></div><div class="d ext"><small>Lun</small><b>28</b><span>2 a 8</span></div><div class="d"><small>Mar</small><b>29</b><span>10 a 4</span></div></div></div>
+    <div class="sem"><h4>Segunda fecha · Nora y Vale</h4><p class="q">Del 30 de diciembre al 6 de enero</p><div class="dias">
+      <div class="d"><small>Mié</small><b>30</b><span>10 a 4</span></div><div class="d x"><small>Jue</small><b>31</b><span>Cerrado</span></div><div class="d x"><small>Vie</small><b>1</b><span>Cerrado</span></div>
+      <div class="d"><small>Sáb</small><b>2</b><span>10 a 1</span></div><div class="d"><small>Lun</small><b>4</b><span>10 a 4</span></div><div class="d"><small>Mar</small><b>5</b><span>10 a 4</span></div></div></div></div>
+    <div class="notas"><p><span>🕙</span><span><b>Horarios:</b> sábados de 10 a 1 · lunes a viernes de 10 a 4. El lunes 28 es de 2 a 8 (ya hay agenda de 3 a 7).</span></p>
+    <p><span>👩‍⚕️</span><span><b>Nereyda:</b> viene una de las dos semanas <span class="pend">por definir</span></span></p>
+    <p><span>🔁</span><span><b>Arely:</b> un día sí y un día no.</span></p><p><span>✅</span><span><b>7 de enero:</b> se retoma el horario habitual.</span></p></div>`
+};
+const mqTxt = t => esc2(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+async function cargarMarquesinas(){
+  const host = document.getElementById('mq-host'); if(!host || !MI_PERFIL) return;
+  try{
+    const { data, error } = await sb.from('marquesinas').select('clave,etiqueta,icono,estilo,items,detalle,boton,roles,desde,hasta,orden,activo').eq('activo', true).order('orden');
+    if(error) throw error;
+    const hoy = isoLocal(new Date());
+    const L = (data || []).filter(r => (!r.desde || r.desde <= hoy) && (!r.hasta || r.hasta >= hoy) && (MI_PERFIL.rol === 'admin' || (r.roles || []).includes(MI_PERFIL.rol)) && (r.items || []).length);
+    host.innerHTML = L.map(r => {
+      const h = r.items.map(t => `<span class="it">${mqTxt(t)}</span>`).join('');
+      const dur = Math.max(30, Math.round(r.items.join(' ').length * 0.36));
+      const det = MQ_DETALLE[r.clave] ? MQ_DETALLE[r.clave]() : (r.detalle ? `<div class="txt">${r.detalle.split('\n').map(mqTxt).join('<br>')}</div>` : '');
+      return `<div class="mq ${r.estilo === 'b' ? 'b' : 'a'}" data-mq="${esc2(r.clave)}" role="button" tabindex="0" aria-label="${esc2(r.etiqueta)}"><div class="tag">${esc2(r.icono || '')} ${esc2(r.etiqueta)}</div><div class="win"><div class="track" style="--dur:${dur}s"><span style="display:inline-flex">${h}</span><span style="display:inline-flex" aria-hidden="true">${h}</span></div></div>${det ? `<button class="go" type="button">${esc2(r.boton || 'Ver detalle')}</button>` : ''}</div>${det ? `<section class="mqd ${r.estilo === 'b' ? 'f' : ''}" id="mqd-${esc2(r.clave)}">${det}<button class="cerrar" type="button" data-mqx>Cerrar</button></section>` : ''}`;
+    }).join('');
+  }catch(e){ console.error('[SkinFabric] Error cargando marquesinas:', e); host.innerHTML = ''; }
+}
+(function(){
+  const host = document.getElementById('mq-host'); if(!host) return;
+  const abre = k => { const d = document.getElementById('mqd-' + k); if(!d) return; const on = !d.classList.contains('on'); host.querySelectorAll('.mqd').forEach(x => x.classList.remove('on')); d.classList.toggle('on', on); };
+  host.addEventListener('click', e => { if(e.target.closest('[data-mqx]')){ host.querySelectorAll('.mqd').forEach(x => x.classList.remove('on')); return; } const m = e.target.closest('.mq'); if(m) abre(m.dataset.mq); });
+  host.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ const m = e.target.closest('.mq'); if(m){ e.preventDefault(); abre(m.dataset.mq); } } });
+})();
 async function cargarCatalogos(){
   const [tipos, equipos, terminales, medios, procedencias, personal, farmacia] = await Promise.all([
     sb.from('catalogo_tipos_servicio').select('id,nombre,requiere_descripcion,requiere_equipo,requiere_zona,referencia_precio').eq('activo', true).order('orden'),
