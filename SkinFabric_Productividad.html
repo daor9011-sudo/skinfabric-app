@@ -3032,10 +3032,6 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
     </div>
     <div class="legend" style="margin:8px 2px 0"><span><i style="background:#B6C2D8"></i><span class="rt-prvl"></span></span><span><i style="background:var(--teal)"></i><span class="rt-curl"></span></span></div>
 
-    <div class="cols2" style="margin-top:12px">
-      <div class="pn"><div class="ph"><span class="pi o">🥧</span><div class="pt"><h3>Mix de marcas por doctor</h3><p class="sub">Qué marcas vende cada uno, del 1 al 20 de cada mes.</p></div></div><div id="rt-mixDc"></div><div class="legend" id="rt-lgMx" style="margin-top:10px"></div></div>
-      <div class="pn"><div class="ph"><span class="pi p">📦</span><div class="pt"><h3 id="rt-invT">Inventario de cada doctor</h3><p class="sub">Existencia de hoy, valuada al último costo conocido.</p></div></div><div id="rt-invDc"></div></div>
-    </div>
     <p class="nota" id="rt-docNote"></p>
   </section>
     </div>
@@ -3657,7 +3653,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-163';
+const APP_VERSION = 'v2026.11.30-164';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -14348,17 +14344,16 @@ async function invDescargarPDF(){
       <div class="ug"><div class="k"><div class="l">Ventas de la farmacia</div><div class="v">${mx(T.ing)}</div><div class="s">${T.q} piezas</div></div>
         <div class="k"><div class="l">Ganancia real</div><div class="v">${mx(gan)}</div><div class="s">${T.vc ? 'margen ' + pc(gan / T.vc * 100) : 'sin costo capturado'}</div></div>
         <div class="k"><div class="l">Ticket promedio</div><div class="v">${ALLR.length ? mx(T.ing / ALLR.length) : '$0'}</div><div class="s">por línea de venta</div></div></div>`
-      + DR.map((d, i) => `<div class="urow"><span class="un"><span class="chip ${d.chip}">${esc(d.s)}</span></span><div class="ut"><i style="width:${sh(S[i].ing)}%;background:${d.c}"></i></div><span class="um"><b>${mx(S[i].ing)}</b> · ${Math.round(sh(S[i].ing))}% del total · ganancia ${mx(S[i].vc - S[i].cc)}</span></div>`).join('')
-      + (O.ing > 0 ? `<div class="urow"><span class="un"><span class="chip gr">Otros</span></span><div class="ut"><i style="width:${sh(O.ing)}%;background:#B6C2D8"></i></div><span class="um"><b>${mx(O.ing)}</b> · ${Math.round(sh(O.ing))}%</span></div>` : '');
+;
     /* mes a mes: venta total de la farmacia y lo que vendió cada doctor (venta − costo = margen) */
     const ms = [...new Set(ALLR.map(r => r.mk))].sort().reverse();
     const mst = (mk, k) => { const A = ALLR.filter(r => r.mk === mk && (k == null || r.dr === k)), C = ROWS.filter(r => r.mk === mk && (k == null || r.dr === k) && r.c != null), ing = A.reduce((a, r) => a + r.i, 0), vc = C.reduce((a, r) => a + r.i, 0), cc = C.reduce((a, r) => a + r.q * r.c, 0); return {ing, cc, mg: vc - cc, sin: ing - vc}; };
-    const cel = x => `<td>${mx(x.ing)}</td><td>${mx(x.cc)}</td><td class="pos">${mx(x.mg)}</td>`;
+    const cel = (x, tot) => `<td>${mx(x.ing)}${tot != null ? ` <small class="mut">${tot ? Math.round(x.ing / tot * 100) : 0}%</small>` : ''}</td><td>${mx(x.cc)}</td><td class="pos">${mx(x.mg)}</td>`;
     const lab = mk => mLab(mk) + (mk === CURM && CUT === 'desde' ? ` (8 al ${HD})` : mk === CURM ? ` (al ${HD})` : '');
-    const rowsM = ms.map(mk => { const T = mst(mk, null); return `<tr><td class="nom" style="text-align:left;white-space:nowrap">${lab(mk)}</td>${cel(T)}${DR.map(d => cel(mst(mk, d.k))).join('')}</tr>`; }).join('');
+    const rowsM = ms.map(mk => { const T = mst(mk, null); return `<tr><td class="nom" style="text-align:left;white-space:nowrap">${lab(mk)}</td>${cel(T)}${DR.map(d => cel(mst(mk, d.k), T.ing)).join('')}</tr>`; }).join('');
     const sinT = ms.reduce((a, mk) => a + mst(mk, null).sin, 0);
     el.innerHTML += `<div class="gan-t" style="margin-top:12px"><div class="tw"><table class="mini" style="min-width:760px"><thead><tr><th style="text-align:left" rowspan="2">Mes</th><th colspan="3" style="text-align:center">Farmacia total</th>${DR.map(d => `<th colspan="3" style="text-align:center">${esc(d.s)}</th>`).join('')}</tr><tr>${'<th>Venta</th><th>Costo</th><th>Margen</th>'.repeat(3)}</tr></thead><tbody>${rowsM}</tbody></table></div>
-      <p class="mut" style="font-size:11.5px;margin:6px 2px 0">Margen = venta − costo del producto (último costo conocido).${sinT > 0 ? ` ${mx(sinT)} de venta no tiene costo capturado y no suma al margen.` : ''}</p></div>`;
+      <p class="mut" style="font-size:11.5px;margin:6px 2px 0">Margen = venta − costo del producto (último costo conocido). El % junto a la venta de cada doctor es su parte de la venta total.${sinT > 0 ? ` ${mx(sinT)} de venta no tiene costo capturado y no suma al margen.` : ''}</p></div>`;
   }
   function renderDoc(){
     renderUnif();
@@ -14383,26 +14378,6 @@ async function invDescargarPDF(){
     MM.forEach(mk => { const M = dMonth(2, mk); if(M.ing > 0) rows.push(mrow('<span class="chip gr">Otros</span>', mLab(mk), M, '<span class="mut">—</span>', false)); });
     $('tbDm').innerHTML = rows.join('');
     $('rkDr').innerHTML = docRank(0); $('rkDra').innerHTML = docRank(1);
-    const tops = MARCAS.slice(0, 6), segs = tops.map((m, i) => ({n: m, c: MCOL[i], f: r => PRODS[r.p][1] === m})); if(MARCAS.length > 6) segs.push({n: 'Resto de marcas', c: '#D5DCEA', f: r => !tops.includes(PRODS[r.p][1])});
-    const bar = (d, lab, f) => { const base = ROWS.filter(r => r.dr === d.k), tot = sumF(base, f);
-      return `<div class="mxl"><span><span class="chip ${d.chip}">${esc(d.s)}</span> ${lab}</span><span class="mut">${mx(tot)}</span></div><div class="mix">${segs.map(sg2 => { const v = sumF(base.filter(sg2.f), f), w = tot ? v / tot * 100 : 0; return w > 0 ? `<div style="width:${w}%;background:${sg2.c}" title="${esc(sg2.n)}: ${mx(v)} (${pc(w)})"><span style="color:${['#D5DCEA', '#E7A83A', '#2ABFBF'].includes(sg2.c) ? '#0B1628' : '#fff'}">${w >= 7 ? Math.round(w) + '%' : ''}</span></div>` : ''; }).join('')}</div>`; };
-    $('mixDc').innerHTML = DR.map(d => bar(d, `${mCor(PRVM)} 1–${HD}`, pv) + bar(d, `${mCor(CURM)} 1–${HD}`, cu)).join('');
-    $('lgMx').innerHTML = segs.map(x => `<span><i style="background:${x.c}"></i>${esc(x.n)}</span>`).join('');
-    const invUnico = !INV.some(r => r[1] === 0 || r[1] === 1);
-    $('invT').textContent = invUnico ? 'Inventario de Skin' : 'Inventario de cada doctor';
-    if(invUnico){ const S = STOCK, sm = sinMov(30), cap0 = S.reduce((a, r) => a + costoEx(r), 0), det = sm.reduce((a, x) => a + costoEx(x.r), 0), mov = cap0 - det, pD = cap0 ? det / cap0 * 100 : 0, pvv = S.reduce((a, r) => a + r[2] * r[4], 0), pz = S.reduce((a, r) => a + r[2], 0), sinc = S.filter(r => r[3] == null).length;
-      $('invDc').innerHTML = `<div class="ivb"><div class="ivh"><span class="chip gr">Skin · inventario único</span><span class="mut">${S.length} productos · ${pz} piezas</span></div>
-        <div class="ivbar"><div style="width:${100 - pD}%;background:var(--teal);color:#0B1628">${100 - pD >= 22 ? 'En movimiento ' + kk(mov) : ''}</div><div style="width:${pD}%;background:var(--orange);color:#fff">${pD >= 14 ? kk(det) : ''}</div></div>
-        <div class="ivs"><div><b>${mx(cap0)}</b>capital a costo</div><div><b>${mx(pvv)}</b>a precio de venta</div><div><b class="neg" style="background:none">${sm.length}</b>sin movimiento 30 d · ${mx(det)}</div></div>
-        ${sinc ? `<div class="mut" style="font-size:11px;margin-top:6px">${sinc} productos sin costo no suman al capital.</div>` : ''}</div>
-        <div class="legend"><span><i style="background:var(--teal)"></i>Se vendió en los últimos 30 días</span><span><i style="background:var(--orange)"></i>Sin movimiento (capital detenido)</span></div>`;
-    } else
-    $('invDc').innerHTML = invK.map(x => { const mov = x.cap - x.det, pD = x.cap ? x.det / x.cap * 100 : 0;
-      return `<div class="ivb"><div class="ivh"><span class="chip ${x.d.chip}">${esc(x.d.n)}</span><span class="mut">${x.S.length} productos · ${x.pz} piezas</span></div>
-        <div class="ivbar"><div style="width:${100 - pD}%;background:var(--teal);color:#0B1628">${100 - pD >= 22 ? 'En movimiento ' + kk(mov) : ''}</div><div style="width:${pD}%;background:var(--orange);color:#fff">${pD >= 14 ? kk(x.det) : ''}</div></div>
-        <div class="ivs"><div><b>${mx(x.cap)}</b>capital a costo</div><div><b>${mx(x.pv)}</b>a precio de venta</div><div><b class="neg" style="background:none">${x.sm.length}</b>sin movimiento 30 d · ${mx(x.det)}</div></div>
-        ${x.sinc ? `<div class="mut" style="font-size:11px;margin-top:6px">${x.sinc} productos sin costo no suman al capital.</div>` : ''}</div>`; }).join('')
-      + '<div class="legend"><span><i style="background:var(--teal)"></i>Se vendió en los últimos 30 días</span><span><i style="background:var(--orange)"></i>Sin movimiento (capital detenido)</span></div>';
     const otros = sumF(ALLR, r => r.dr === 2);
     $('docNote').textContent = `Cada venta cuenta para el doctor registrado en la venta${otros ? ` (las ventas de otras personas, ${mx(otros)} en el periodo, no se grafican por separado pero sí suman en el total)` : ''}. Las compras no se separan por doctor: en Gastos no se indica de quién es cada compra.${NOPROD.size ? ' ' + [...NOPROD].map(mLab).join(' y ') + ' solo tiene ventas por doctor, sin producto ligado.' : ''}`;
   }
