@@ -3034,7 +3034,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 
     <div class="cols2" style="margin-top:12px">
       <div class="pn"><div class="ph"><span class="pi o">🥧</span><div class="pt"><h3>Mix de marcas por doctor</h3><p class="sub">Qué marcas vende cada uno, del 1 al 20 de cada mes.</p></div></div><div id="rt-mixDc"></div><div class="legend" id="rt-lgMx" style="margin-top:10px"></div></div>
-      <div class="pn"><div class="ph"><span class="pi p">📦</span><div class="pt"><h3>Inventario de cada doctor</h3><p class="sub">Existencia de hoy, valuada al último costo conocido.</p></div></div><div id="rt-invDc"></div></div>
+      <div class="pn"><div class="ph"><span class="pi p">📦</span><div class="pt"><h3 id="rt-invT">Inventario de cada doctor</h3><p class="sub">Existencia de hoy, valuada al último costo conocido.</p></div></div><div id="rt-invDc"></div></div>
     </div>
     <p class="nota" id="rt-docNote"></p>
   </section>
@@ -3657,7 +3657,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-161';
+const APP_VERSION = 'v2026.11.30-163';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -6767,7 +6767,7 @@ async function guardarRegistro(){
         const tramosV = tramos.map(([m, v]) => [m, m === 'Cortesía' ? 0 : v]);
         const montoNeto = tramosV.reduce((a, [, v]) => a + v, 0);
         return {
-          fecha, periodo: fecha.slice(0, 7), doctor_id: farmDoctorAcreditado(prod, f.atendido_por, duenoId),
+          fecha, periodo: fecha.slice(0, 7), doctor_id: farmDoctorAcreditado(prod, f.atendido_por, duenoId, fecha),
           paciente: nombre, paciente_id: pacienteId,
           medicamento: val.nombre || prod?.nombre || 'Producto de farmacia',
           producto_id: prod ? prod.id : null,
@@ -11469,10 +11469,12 @@ function farmNombreBonito(n){
   const i = t.search(/[a-záéíóúñ]/i);
   return i < 0 ? t : t.slice(0, i) + t[i].toUpperCase() + t.slice(i + 1);
 }
-// La venta de farmacia se acredita al DUEÑO del producto (farmacia del Dr. o de la Dra.), no a quien la cobró.
+// Antes del 8 dic: la venta de farmacia se acredita al DUEÑO del producto (farmacia del Dr. o de la Dra.), no a quien la cobró.
+// Desde el 8 dic (farmacia unificada): se acredita a quien la vendió, para llevar su trazabilidad y su utilidad.
 // Producto compartido (sin dueño): si la cobra una cosmetóloga se acredita al doctor dueño del paciente; si la cobra un doctor, queda con él.
-function farmDoctorAcreditado(prod, atendidoPor, duenoPacienteId){
-  if(prod?.dueno_id) return prod.dueno_id;
+const FARM_UNIFICA_DESDE = '2026-12-08';   // desde esta fecha la farmacia es una sola (inventario de Skin) y la venta se acredita a quien la hizo
+function farmDoctorAcreditado(prod, atendidoPor, duenoPacienteId, fecha){
+  if(prod?.dueno_id && !(fecha && fecha >= FARM_UNIFICA_DESDE)) return prod.dueno_id;
   const quien = CATALOGOS.personal.find(x => x.id === atendidoPor);
   if(quien?.rol === 'cosmetologo'){
     const d = CATALOGOS.personal.find(x => x.id === duenoPacienteId);
@@ -12990,7 +12992,7 @@ function invDuenoCorto(id){ const n = invDuenoNombre(id); if(!n) return ''; cons
 function invPoblarDuenos(){
   const sel = document.getElementById('iv-dueno'); if(!sel) return;
   const v = sel.value, ids = [...new Set(INV_P.map(p => p.dueno_id).filter(Boolean))].sort((a, b) => invDuenoNombre(a).localeCompare(invDuenoNombre(b), 'es'));
-  sel.innerHTML = '<option value="">Todos los dueños</option>' + ids.map(id => `<option value="${esc2(id)}">${esc2(invDuenoNombre(id))}</option>`).join('') + (INV_P.some(p => !p.dueno_id) ? '<option value="_none">Sin dueño</option>' : '');
+  sel.innerHTML = '<option value="">Todos los dueños</option>' + ids.map(id => `<option value="${esc2(id)}">${esc2(invDuenoNombre(id))}</option>`).join('') + (INV_P.some(p => !p.dueno_id) ? '<option value="_none">Skin</option>' : '');
   sel.value = [...sel.options].some(o => o.value === v) ? v : '';
 }
 function invLotesDe(id){ return INV_L.filter(l => l.producto_id === id); }
@@ -13040,7 +13042,7 @@ async function invCargar(){
   const conLote = new Set(INV_L.map(l => l.producto_id));
   INV_P = (rp.data || []).filter(p => p.activo || conLote.has(p.id) || (p.existencia || 0) !== 0);
   invPoblarDuenos();
-  { const f = document.getElementById('fr-dueno'); if(f){ const v = f.value, ids = [...new Set(INV_P.map(p => p.dueno_id).filter(Boolean))]; f.innerHTML = '<option value="">Todo (ambos dueños)</option>' + ids.map(id => `<option value="${esc2(id)}">${esc2(invDuenoNombre(id))}</option>`).join('') + (INV_P.some(p => !p.dueno_id) ? '<option value="_none">Sin dueño</option>' : ''); f.value = [...f.options].some(o => o.value === v) ? v : ''; } }
+  { const f = document.getElementById('fr-dueno'); if(f){ const v = f.value, ids = [...new Set(INV_P.map(p => p.dueno_id).filter(Boolean))]; f.innerHTML = '<option value="">Todo (ambos dueños)</option>' + ids.map(id => `<option value="${esc2(id)}">${esc2(invDuenoNombre(id))}</option>`).join('') + (INV_P.some(p => !p.dueno_id) ? '<option value="_none">Skin</option>' : ''); f.value = [...f.options].some(o => o.value === v) ? v : ''; } }
   INV_M = rm.data || []; INV_V = rv.data || [];
   const grupos = [...new Set(INV_P.map(p => p.grupo || 'Otras marcas'))].sort((a, b) => a.localeCompare(b, 'es'));
   ['iv-grupo','iv-c-grupo'].forEach(id => { const sel = document.getElementById(id); const v = sel.value; sel.innerHTML = '<option value="">Todas las marcas</option>' + grupos.map(g => `<option>${esc2(g)}</option>`).join(''); sel.value = grupos.includes(v) ? v : ''; });
@@ -13416,7 +13418,7 @@ async function invCargaAplicar(){
   const c = INV_CARGA, ok = document.getElementById('ivc-ok'); if(!c || !ok) return;
   ok.disabled = true; ok.textContent = '⏳ Cargando…';
   try{
-    const { data, error } = await sb.rpc('inv_cargar_reporte', { p_reporte:{ filas:c.filas, dr:c.dr, dra:c.dra }, p_corte:c.corte, p_archivo:c.archivo });
+    const { data, error } = await sb.rpc('inv_cargar_reporte', { p_reporte:{ filas:c.filas, dr:[], dra:[] }, p_corte:c.corte, p_archivo:c.archivo });
     if(error) throw error;
     c.filas.forEach(f => INV_CARGA_CLAVES.add(String(f.clave).trim().toUpperCase()));
     await invCargar();
@@ -13480,7 +13482,7 @@ async function invDescargarExcel(){
     const grupos = [['Todo', null, INV_P.slice()]];
     const ids = [...new Set(INV_P.map(p => p.dueno_id).filter(Boolean))].sort((a, b) => invDuenoNombre(a).localeCompare(invDuenoNombre(b), 'es'));
     ids.forEach(id => grupos.push([invDuenoNombre(id), id, INV_P.filter(p => p.dueno_id === id)]));
-    if(INV_P.some(p => !p.dueno_id)) grupos.push(['Sin dueño', '_none', INV_P.filter(p => !p.dueno_id)]);
+    if(INV_P.some(p => !p.dueno_id)) grupos.push(['Skin', '_none', INV_P.filter(p => !p.dueno_id)]);
     const usados = new Set();
     grupos.forEach(([nombre, id, lista]) => {
       let nh = nombre.replace(/[\\/?*\[\]:]/g, '').slice(0, 28) || 'Hoja'; let k = 2; while(usados.has(nh.toLowerCase())) nh = nh.slice(0, 25) + ' ' + (k++); usados.add(nh.toLowerCase());
@@ -13542,7 +13544,7 @@ let INV_FDU_TXT = '', INV_FDU_VAL = [];
 function invFlashPorDueno(){
   const m = new Map();
   INV_P.filter(p => (p.existencia || 0) > 0).forEach(p => { const k = p.dueno_id || '_none', x = m.get(k) || { id:k, q:0, v:0, n:0 }; x.q += p.existencia; x.v += invValor(p); x.n++; m.set(k, x); });
-  return [...m.values()].sort((a, b) => (b.v - a.v) || (b.q - a.q)).map(x => ({ ...x, nombre: x.id === '_none' ? 'Sin dueño' : invDuenoNombre(x.id), corto: x.id === '_none' ? 'Sin dueño' : invDuenoCorto(x.id) }));
+  return [...m.values()].sort((a, b) => (b.v - a.v) || (b.q - a.q)).map(x => ({ ...x, nombre: x.id === '_none' ? 'Skin' : invDuenoNombre(x.id), corto: x.id === '_none' ? 'Skin' : invDuenoCorto(x.id) }));
 }
 // El reporte se arma con el inventario de UN dueño (o todo): se filtra temporalmente y se restaura.
 function invRenderFlash(){
@@ -13553,7 +13555,7 @@ function invRenderFlash(){
   const bak = [INV_P, INV_L, INV_M, INV_V];
   INV_P = INV_P.filter(ok); const ids = new Set(INV_P.map(p => p.id));
   INV_L = INV_L.filter(l => ids.has(l.producto_id)); INV_M = INV_M.filter(m => ids.has(m.producto_id)); INV_V = INV_V.filter(v => ids.has(v.producto_id));
-  INV_FDU_TXT = du === '_none' ? 'Sin dueño' : invDuenoNombre(du);
+  INV_FDU_TXT = du === '_none' ? 'Skin' : invDuenoNombre(du);
   try{ return invRenderFlashCore(); } finally { [INV_P, INV_L, INV_M, INV_V] = bak; }
 }
 function invRenderFlashCore(){
@@ -13896,7 +13898,7 @@ async function invDescargarPDF(){
 
   const dias = f => Math.round((Date.parse(HOY) - Date.parse(f)) / 86400000);
   const fmtF = f => { const [, m, d] = f.split('-'); return +d + ' ' + MESN[+m - 1]; };
-  const dueChip = k => (k === 0 || k === 1) ? `<span class="chip ${DR[k].chip}">${esc(DR[k].s)}</span>` : '<span class="chip gr">Sin dueño</span>';
+  const dueChip = k => (k === 0 || k === 1) ? `<span class="chip ${DR[k].chip}">${esc(DR[k].s)}</span>` : '<span class="chip gr">Skin</span>';
   const pv = r => r.mk === PRVM && r.d <= HD, cu = r => r.mk === CURM;
   const sumF = (rows, f, k = 'i') => rows.reduce((a, r) => f(r) ? a + r[k] : a, 0);
   const isAct = () => TF.marcas.size > 0 || TF.prods.size > 0;
@@ -14348,6 +14350,15 @@ async function invDescargarPDF(){
         <div class="k"><div class="l">Ticket promedio</div><div class="v">${ALLR.length ? mx(T.ing / ALLR.length) : '$0'}</div><div class="s">por línea de venta</div></div></div>`
       + DR.map((d, i) => `<div class="urow"><span class="un"><span class="chip ${d.chip}">${esc(d.s)}</span></span><div class="ut"><i style="width:${sh(S[i].ing)}%;background:${d.c}"></i></div><span class="um"><b>${mx(S[i].ing)}</b> · ${Math.round(sh(S[i].ing))}% del total · ganancia ${mx(S[i].vc - S[i].cc)}</span></div>`).join('')
       + (O.ing > 0 ? `<div class="urow"><span class="un"><span class="chip gr">Otros</span></span><div class="ut"><i style="width:${sh(O.ing)}%;background:#B6C2D8"></i></div><span class="um"><b>${mx(O.ing)}</b> · ${Math.round(sh(O.ing))}%</span></div>` : '');
+    /* mes a mes: venta total de la farmacia y lo que vendió cada doctor (venta − costo = margen) */
+    const ms = [...new Set(ALLR.map(r => r.mk))].sort().reverse();
+    const mst = (mk, k) => { const A = ALLR.filter(r => r.mk === mk && (k == null || r.dr === k)), C = ROWS.filter(r => r.mk === mk && (k == null || r.dr === k) && r.c != null), ing = A.reduce((a, r) => a + r.i, 0), vc = C.reduce((a, r) => a + r.i, 0), cc = C.reduce((a, r) => a + r.q * r.c, 0); return {ing, cc, mg: vc - cc, sin: ing - vc}; };
+    const cel = x => `<td>${mx(x.ing)}</td><td>${mx(x.cc)}</td><td class="pos">${mx(x.mg)}</td>`;
+    const lab = mk => mLab(mk) + (mk === CURM && CUT === 'desde' ? ` (8 al ${HD})` : mk === CURM ? ` (al ${HD})` : '');
+    const rowsM = ms.map(mk => { const T = mst(mk, null); return `<tr><td class="nom" style="text-align:left;white-space:nowrap">${lab(mk)}</td>${cel(T)}${DR.map(d => cel(mst(mk, d.k))).join('')}</tr>`; }).join('');
+    const sinT = ms.reduce((a, mk) => a + mst(mk, null).sin, 0);
+    el.innerHTML += `<div class="gan-t" style="margin-top:12px"><div class="tw"><table class="mini" style="min-width:760px"><thead><tr><th style="text-align:left" rowspan="2">Mes</th><th colspan="3" style="text-align:center">Farmacia total</th>${DR.map(d => `<th colspan="3" style="text-align:center">${esc(d.s)}</th>`).join('')}</tr><tr>${'<th>Venta</th><th>Costo</th><th>Margen</th>'.repeat(3)}</tr></thead><tbody>${rowsM}</tbody></table></div>
+      <p class="mut" style="font-size:11.5px;margin:6px 2px 0">Margen = venta − costo del producto (último costo conocido).${sinT > 0 ? ` ${mx(sinT)} de venta no tiene costo capturado y no suma al margen.` : ''}</p></div>`;
   }
   function renderDoc(){
     renderUnif();
@@ -14361,7 +14372,7 @@ async function invDescargarPDF(){
     const s0 = tN ? nvK[0] / tN * 100 : 0, s1 = tN ? nvK[1] / tN * 100 : 0, p0 = t20 ? o20K[0] / t20 * 100 : 0, p1 = t20 ? o20K[1] / t20 * 100 : 0, capT = invK.reduce((a, x) => a + x.cap, 0);
     $('dK').innerHTML = card(0, 'main') + card(1, 'tl') + `
       <div class="k pu"><span class="ki">🥧</span><div class="l">Reparto de ventas · ${cn} al ${HD}</div><div class="v">${Math.round(s0)}% · ${Math.round(s1)}%</div><div class="shr"><i style="width:${s0}%;background:${DR[0].c}"></i><i style="width:${s1}%;background:${DR[1].c}"></i></div><div class="s">${esc(DR[0].s)} · ${esc(DR[1].s)} — en ${pn} ${cutTxt()}: ${Math.round(p0)}% · ${Math.round(p1)}%</div></div>
-      <div class="k wn"><span class="ki">🏦</span><div class="l">Capital en inventario (a costo)</div><div class="v">${mx(capT)}</div><div class="s">${esc(DR[0].s)} ${mx(invK[0].cap)} · ${esc(DR[1].s)} ${mx(invK[1].cap)}</div></div>`;
+      <div class="k wn"><span class="ki">🏦</span><div class="l">Capital en inventario (a costo)</div><div class="v">${mx(STOCK.reduce((x, r) => x + costoEx(r), 0))}</div><div class="s">${INV.some(r => r[1] === 0 || r[1] === 1) ? `${esc(DR[0].s)} ${mx(invK[0].cap)} · ${esc(DR[1].s)} ${mx(invK[1].cap)}` : 'inventario único de Skin'}</div></div>`;
     drawDoc();
     /* tabla mensual: últimos 3 meses por doctor */
     const nd = '<td class="mut">n/d</td>', rows = [], MM = MONTHS.slice(-3);
@@ -14377,6 +14388,15 @@ async function invDescargarPDF(){
       return `<div class="mxl"><span><span class="chip ${d.chip}">${esc(d.s)}</span> ${lab}</span><span class="mut">${mx(tot)}</span></div><div class="mix">${segs.map(sg2 => { const v = sumF(base.filter(sg2.f), f), w = tot ? v / tot * 100 : 0; return w > 0 ? `<div style="width:${w}%;background:${sg2.c}" title="${esc(sg2.n)}: ${mx(v)} (${pc(w)})"><span style="color:${['#D5DCEA', '#E7A83A', '#2ABFBF'].includes(sg2.c) ? '#0B1628' : '#fff'}">${w >= 7 ? Math.round(w) + '%' : ''}</span></div>` : ''; }).join('')}</div>`; };
     $('mixDc').innerHTML = DR.map(d => bar(d, `${mCor(PRVM)} 1–${HD}`, pv) + bar(d, `${mCor(CURM)} 1–${HD}`, cu)).join('');
     $('lgMx').innerHTML = segs.map(x => `<span><i style="background:${x.c}"></i>${esc(x.n)}</span>`).join('');
+    const invUnico = !INV.some(r => r[1] === 0 || r[1] === 1);
+    $('invT').textContent = invUnico ? 'Inventario de Skin' : 'Inventario de cada doctor';
+    if(invUnico){ const S = STOCK, sm = sinMov(30), cap0 = S.reduce((a, r) => a + costoEx(r), 0), det = sm.reduce((a, x) => a + costoEx(x.r), 0), mov = cap0 - det, pD = cap0 ? det / cap0 * 100 : 0, pvv = S.reduce((a, r) => a + r[2] * r[4], 0), pz = S.reduce((a, r) => a + r[2], 0), sinc = S.filter(r => r[3] == null).length;
+      $('invDc').innerHTML = `<div class="ivb"><div class="ivh"><span class="chip gr">Skin · inventario único</span><span class="mut">${S.length} productos · ${pz} piezas</span></div>
+        <div class="ivbar"><div style="width:${100 - pD}%;background:var(--teal);color:#0B1628">${100 - pD >= 22 ? 'En movimiento ' + kk(mov) : ''}</div><div style="width:${pD}%;background:var(--orange);color:#fff">${pD >= 14 ? kk(det) : ''}</div></div>
+        <div class="ivs"><div><b>${mx(cap0)}</b>capital a costo</div><div><b>${mx(pvv)}</b>a precio de venta</div><div><b class="neg" style="background:none">${sm.length}</b>sin movimiento 30 d · ${mx(det)}</div></div>
+        ${sinc ? `<div class="mut" style="font-size:11px;margin-top:6px">${sinc} productos sin costo no suman al capital.</div>` : ''}</div>
+        <div class="legend"><span><i style="background:var(--teal)"></i>Se vendió en los últimos 30 días</span><span><i style="background:var(--orange)"></i>Sin movimiento (capital detenido)</span></div>`;
+    } else
     $('invDc').innerHTML = invK.map(x => { const mov = x.cap - x.det, pD = x.cap ? x.det / x.cap * 100 : 0;
       return `<div class="ivb"><div class="ivh"><span class="chip ${x.d.chip}">${esc(x.d.n)}</span><span class="mut">${x.S.length} productos · ${x.pz} piezas</span></div>
         <div class="ivbar"><div style="width:${100 - pD}%;background:var(--teal);color:#0B1628">${100 - pD >= 22 ? 'En movimiento ' + kk(mov) : ''}</div><div style="width:${pD}%;background:var(--orange);color:#fff">${pD >= 14 ? kk(x.det) : ''}</div></div>
