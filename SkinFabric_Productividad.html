@@ -1918,6 +1918,20 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 #app-screen-rent .bar-per[hidden]{display:none}
 #app-screen-rent .bar-per .lb{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--g4)}
 #app-screen-rent .pp{display:flex;gap:6px;flex-wrap:wrap}
+#app-screen-rent .bar-cut{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 10px;padding:9px 12px;border:1.5px solid var(--purple);background:#FBF6FD;border-radius:12px}
+#app-screen-rent .bar-cut[hidden]{display:none}
+#app-screen-rent .bar-cut .lb{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--purple)}
+#app-screen-rent .bar-cut .pp button[aria-pressed="true"]{background:#F1E4F7;border-color:var(--purple);color:var(--purple)}
+#app-screen-rent .cut-ctx{font-size:12px;color:var(--g6);margin:-4px 2px 12px}
+#app-screen-rent .cut-ctx[hidden]{display:none}
+#app-screen-rent .unif{border:1.5px solid var(--purple);background:#FBF6FD;margin-bottom:12px}
+#app-screen-rent .unif .ug{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0 12px}
+#app-screen-rent .unif .ug .k{background:#fff}
+#app-screen-rent .unif .urow{display:flex;gap:10px;align-items:center;margin:7px 0;flex-wrap:wrap}
+#app-screen-rent .unif .urow .un{width:140px;flex:none;font-weight:700;font-size:13px}
+#app-screen-rent .unif .urow .ut{flex:1;min-width:120px;height:12px;background:var(--g1);border-radius:7px;overflow:hidden}
+#app-screen-rent .unif .urow .ut i{display:block;height:100%}
+#app-screen-rent .unif .urow .um{font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--g6)}
 #app-screen-rent .pp button{font:700 12px var(--font-b);border:1.5px solid var(--g2);background:#fff;color:var(--navy);border-radius:20px;padding:5px 13px;cursor:pointer}
 #app-screen-rent .pp button[aria-pressed="true"]{background:var(--teal-soft);border-color:rgba(42,191,191,.7);color:#0B6B6B}
 #app-screen-rent .hero{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr 1fr;gap:10px}
@@ -2869,6 +2883,15 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
     <span class="lb">Periodo</span>
     <div class="pp" id="rt-per" role="group" aria-label="Periodo"></div>
   </div>
+  <div class="bar-cut" id="rt-cutBar">
+    <span class="lb">🔀 Corte de farmacia</span>
+    <div class="pp" id="rt-cutSel" role="group" aria-label="Corte de farmacia">
+      <button type="button" data-c="todo" aria-pressed="true">Todo</button>
+      <button type="button" data-c="antes" aria-pressed="false">Antes · 2 farmacias (hasta 7 dic)</button>
+      <button type="button" data-c="desde" aria-pressed="false">Desde 8 dic · farmacia unificada</button>
+    </div>
+  </div>
+  <p class="cut-ctx" id="rt-cutCtx" hidden></p>
 
   <!-- ═════ TENDENCIAS ═════ -->
   <section class="pane" id="rt-pane-tend">
@@ -2982,8 +3005,9 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 
   <!-- ═════ POR DOCTOR ═════ -->
   <section class="pane" id="rt-pane-doc" hidden>
+    <div class="pn unif" id="rt-unif" hidden></div>
     <div class="pn gan" id="rt-gan" style="margin-bottom:12px">
-      <div class="ph"><span class="pi t">💰</span><div class="pt"><h3>Ganancia real por doctor</h3><p class="sub" id="rt-subGan">Lo que vendió cada doctor menos lo que costó el producto.</p></div>
+      <div class="ph"><span class="pi t">💰</span><div class="pt"><h3 id="rt-ganT">Ganancia real por doctor</h3><p class="sub" id="rt-subGan">Lo que vendió cada doctor menos lo que costó el producto.</p></div>
         <div class="pp" id="rt-gper" role="group" aria-label="Periodo de la ganancia"></div></div>
       <div id="rt-ganBody"></div>
     </div>
@@ -3633,7 +3657,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-159';
+const APP_VERSION = 'v2026.11.30-161';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -5639,8 +5663,8 @@ const MQ_DETALLE = {
       <div class="d"><small>Sáb</small><b>26</b><span>10 a 1</span></div><div class="d ext"><small>Lun</small><b>28</b><span>2 a 8</span></div><div class="d"><small>Mar</small><b>29</b><span>10 a 4</span></div></div></div>
     <div class="sem"><h4>Segunda fecha · Nora y Vale</h4><p class="q">Del 30 de diciembre al 6 de enero</p><div class="dias">
       <div class="d"><small>Mié</small><b>30</b><span>10 a 4</span></div><div class="d x"><small>Jue</small><b>31</b><span>Cerrado</span></div><div class="d x"><small>Vie</small><b>1</b><span>Cerrado</span></div>
-      <div class="d"><small>Sáb</small><b>2</b><span>10 a 1</span></div><div class="d ext"><small>Lun</small><b>4</b><span>2 a 8</span></div><div class="d"><small>Mar</small><b>5</b><span>10 a 4</span></div><div class="d"><small>Mié</small><b>6</b><span>10 a 4</span></div></div></div></div>
-    <div class="notas"><p><span>🍽️</span><span><b>Comida de fin de año:</b> 15 de diciembre, 4:00 pm.</span></p><p><span>🕙</span><span><b>Horarios:</b> sábados de 10 a 1 · lunes a viernes de 10 a 4. Los lunes 28 de diciembre y 4 de enero son de 2 a 8 (el 28 ya hay agenda de 3 a 7).</span></p>
+      <div class="d"><small>Sáb</small><b>2</b><span>10 a 1</span></div><div class="d ext"><small>Lun</small><b>4</b><span>2 a 8</span></div><div class="d"><small>Mar</small><b>5</b><span>10 a 4</span></div><div class="d ext"><small>Mié</small><b>6</b><span>10 a 1 · 1 a 4</span></div></div></div></div>
+    <div class="notas"><p><span>🍽️</span><span><b>Comida de fin de año:</b> 15 de diciembre, 4:00 pm.</span></p><p><span>🕙</span><span><b>Horarios:</b> sábados de 10 a 1 · lunes a viernes de 10 a 4. Los lunes <b>28 de diciembre</b> y <b>4 de enero</b> el horario es de <b>2 a 8</b> (el 28 ya hay agenda de 3 a 7). El miércoles 6 de enero unas van de 10 a 1 y otras de 1 a 4.</span></p>
     <p><span>👩‍⚕️</span><span><b>Nereyda:</b> viene una de las dos semanas <span class="pend">por definir</span></span></p>
     <p><span>🔁</span><span><b>Arely:</b> un día sí y un día no.</span></p><p><span>✅</span><span><b>7 de enero:</b> se retoma el horario habitual.</span></p></div>`
 };
@@ -13866,6 +13890,8 @@ async function invDescargarPDF(){
   let LOADED = false, BUSY = false;
   let TAB = 'tend', P = '', ORD = 'ing', DIAS = 30, VERTODOS = false, TLM = 'mes', DLM = 'mes', RKV = null, SLOPEN = null;
   let GP = '';
+  const CORTE_F = '2026-12-08';   // desde esta fecha ambos doctores unifican la farmacia
+  let CUT = 'todo', ROWS0 = [], UNL0 = [];
   const TF = {marcas: new Set(), prods: new Set()};
 
   const dias = f => Math.round((Date.parse(HOY) - Date.parse(f)) / 86400000);
@@ -13928,6 +13954,12 @@ async function invDescargarPDF(){
     STOCK = INV.filter(r => r[2] > 0);
     if(P !== 'all' && !MONTHS.includes(P)) P = CURM;
     if(GP !== 'all' && !MONTHS.includes(GP)) GP = CURM;
+    ROWS0 = ROWS; UNL0 = UNL; aplicarCorte();
+  }
+  /* Corte de farmacia: recorta las ventas por fecha (inventario y alertas siguen usando todo) */
+  function aplicarCorte(){
+    const ok = r => CUT === 'todo' || (CUT === 'antes' ? r.iso < CORTE_F : r.iso >= CORTE_F);
+    ROWS = ROWS0.filter(ok); UNL = UNL0.filter(ok); ALLR = ROWS.concat(UNL);
   }
 
   /* ═══ Agregados ═══ */
@@ -13961,7 +13993,7 @@ async function invDescargarPDF(){
     $('moreR').parentElement.hidden = false;
     let L = ranking(P); const key = {ing: x => x.i, pzs: x => x.q, mg: x => x.mg == null ? -Infinity : x.mg, mp: x => x.mp == null ? -Infinity : x.mp}[ORD];
     L = L.slice().sort((a, b) => key(b) - key(a));
-    if(!L.length){ $('podio').innerHTML = '<div class="alert am" style="grid-column:1/-1;margin:0"><span>Sin ventas en este periodo.</span></div>'; $('tbr').innerHTML = ''; $('moreR').parentElement.hidden = true; return; }
+    if(!L.length){ $('podio').innerHTML = '<div class="alert am" style="grid-column:1/-1;margin:0"><span>' + (CUT === 'desde' ? 'El periodo elegido es anterior al 8 de dic: no hay ventas de farmacia unificada. Cambia el periodo o el corte.' : CUT === 'antes' ? 'El periodo elegido no tiene ventas antes del corte (hasta el 7 de dic). Cambia el periodo o el corte.' : 'Sin ventas en este periodo.') + '</span></div>'; $('tbr').innerHTML = ''; $('moreR').parentElement.hidden = true; return; }
     const val = x => ORD === 'pzs' ? x.q + ' pzas' : ORD === 'mg' ? (x.mg == null ? 'sin costo' : mx(x.mg)) : ORD === 'mp' ? (x.mp == null ? 'sin costo' : pc(x.mp)) : mx(x.i);
     $('podio').innerHTML = L.slice(0, 3).map((x, i) => `<div class="pod p${i + 1}"><span class="wm">${i + 1}</span><div class="rk"><span class="medal m${i + 1}">${i + 1}</span>${['Primer lugar','Segundo lugar','Tercer lugar'][i]}</div><div class="nm">${esc(x.n)}</div><div class="num">${val(x)}</div><div class="det">${x.q} piezas · ${mx(x.i)} ingresos · ${x.mp != null ? pc(x.mp) + ' de margen' : 'sin costo'}</div></div>`).join('');
     const lim = VERTODOS ? L.length : 15;
@@ -14104,6 +14136,7 @@ async function invDescargarPDF(){
     let i0 = 0; for(let i = 1; i <= n; i++){ if(i === n || P[i].d.slice(0, 7) !== P[i0].d.slice(0, 7)){ const mk = P[i0].d.slice(0, 7), x0 = L + slot * i0, x1 = L + slot * i;
       parts.push(`<rect x="${x0}" y="${T}" width="${x1 - x0}" height="${ih}" fill="${bandFill(mk)}"/><text class="vl mu" x="${x0 + 6}" y="${T - 10}">${MESL[+mk.slice(5) - 1]}${NOPROD.has(mk) ? ' · total' : mk === CURM && W >= 520 ? ` (al ${HD})` : ''}</text>`); i0 = i; } }
     for(let v = 0; v <= ymax + 1e-6; v += step) parts.push(`<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v ? kk(v) : '$0'}</text>`);
+    if(CUT === 'todo'){ const ci = P.findIndex(x => (x.last || x.d) >= CORTE_F); if(ci > 0 && ci < n) parts.push(`<line x1="${L + slot * ci}" x2="${L + slot * ci}" y1="${T}" y2="${T + ih}" stroke="#7D3C98" stroke-width="1.5" stroke-dasharray="4 3"/><text class="vl" x="${Math.min(L + slot * ci + 5, W - R - 70)}" y="${T + 12}" fill="#7D3C98" style="font-size:10px;font-weight:700">8 dic · unificada</text>`); }
     const every = Math.max(1, Math.ceil((TLM === 'sem' ? 44 : 20) / slot));
     P.forEach((x, i) => { if(i % every === 0) parts.push(`<text class="ax" x="${X(i)}" y="${H - 12}" text-anchor="middle" style="font-size:10px">${TLM === 'sem' ? lblD(x.d) : +x.d.slice(8)}</text>`); });
     const pts = P.map((x, i) => `${X(i).toFixed(1)},${y(val(x)).toFixed(1)}`);
@@ -14302,7 +14335,22 @@ async function invDescargarPDF(){
       <div class="gan-t"><div class="tw"><table class="mini" style="min-width:560px"><thead><tr><th style="text-align:left">Mes</th><th>${esc(DR[0].s)} · venta</th><th>${esc(DR[0].s)} · ganancia</th><th>${esc(DR[1].s)} · venta</th><th>${esc(DR[1].s)} · ganancia</th><th>Ganancia total</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
   }
 
+  function renderUnif(){
+    const el = $('unif'), on = CUT === 'desde'; el.hidden = !on;
+    $('ganT').textContent = on ? 'Productividad por doctor (dentro de la farmacia unificada)' : 'Ganancia real por doctor';
+    if(!on) return;
+    const sat = k => { const A = ALLR.filter(r => r.dr === k), C = ROWS.filter(r => r.dr === k && r.c != null); return {ing: A.reduce((a, r) => a + r.i, 0), q: A.reduce((a, r) => a + r.q, 0), n: A.length, vc: C.reduce((a, r) => a + r.i, 0), cc: C.reduce((a, r) => a + r.q * r.c, 0)}; };
+    const S = DR.map(d => sat(d.k)), O = sat(2), T = S.reduce((a, s) => ({ing: a.ing + s.ing, q: a.q + s.q, vc: a.vc + s.vc, cc: a.cc + s.cc}), {ing: O.ing, q: O.q, vc: O.vc, cc: O.cc}), gan = T.vc - T.cc;
+    const sh = x => T.ing ? x / T.ing * 100 : 0;
+    el.innerHTML = `<div class="ph"><span class="pi n" style="background:#F1E4F7">🔀</span><div class="pt"><h3>Farmacia unificada · desde el 8 de dic</h3><p class="sub">Un solo total; cada doctor aporta una parte. Es productividad, no “su” farmacia.</p></div></div>
+      <div class="ug"><div class="k"><div class="l">Ventas de la farmacia</div><div class="v">${mx(T.ing)}</div><div class="s">${T.q} piezas</div></div>
+        <div class="k"><div class="l">Ganancia real</div><div class="v">${mx(gan)}</div><div class="s">${T.vc ? 'margen ' + pc(gan / T.vc * 100) : 'sin costo capturado'}</div></div>
+        <div class="k"><div class="l">Ticket promedio</div><div class="v">${ALLR.length ? mx(T.ing / ALLR.length) : '$0'}</div><div class="s">por línea de venta</div></div></div>`
+      + DR.map((d, i) => `<div class="urow"><span class="un"><span class="chip ${d.chip}">${esc(d.s)}</span></span><div class="ut"><i style="width:${sh(S[i].ing)}%;background:${d.c}"></i></div><span class="um"><b>${mx(S[i].ing)}</b> · ${Math.round(sh(S[i].ing))}% del total · ganancia ${mx(S[i].vc - S[i].cc)}</span></div>`).join('')
+      + (O.ing > 0 ? `<div class="urow"><span class="un"><span class="chip gr">Otros</span></span><div class="ut"><i style="width:${sh(O.ing)}%;background:#B6C2D8"></i></div><span class="um"><b>${mx(O.ing)}</b> · ${Math.round(sh(O.ing))}%</span></div>` : '');
+  }
   function renderDoc(){
+    renderUnif();
     renderGan();
     qa('#rt-dlm button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === DLM ? 'true' : 'false'));
     const nvK = DR.map(d => dTot(cu, d.k)), o20K = DR.map(d => dTot(pv, d.k)), tN = sumF(ALLR, cu), t20 = sumF(ALLR, pv), cn = mCor(CURM).toLowerCase(), pn = mCor(PRVM).toLowerCase();
@@ -14560,6 +14608,12 @@ async function invDescargarPDF(){
     if(!LOADED) return;
     setLabels(); renderBanner();
     $('barPer').hidden = (TAB === 'sm' || TAB === 'ag' || TAB === 'tend' || TAB === 'doc' || TAB === 'flash');
+    const cutOn = (TAB === 'tend' || TAB === 'rank' || TAB === 'doc');
+    $('cutBar').hidden = !cutOn;
+    qa('#rt-cutSel button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === CUT ? 'true' : 'false'));
+    $('cutCtx').hidden = !(cutOn && CUT !== 'todo');
+    $('cutCtx').textContent = CUT === 'antes' ? 'Solo ventas hasta el 7 de dic · cada doctor con su propia farmacia. Los filtros de periodo y de producto se respetan dentro de este rango.'
+      : CUT === 'desde' ? 'Solo ventas desde el 8 de dic · farmacia unificada: se mide la productividad de cada doctor dentro del total. Los filtros de periodo y de producto se respetan dentro de este rango.' : '';
     ['tend', 'rank', 'sm', 'ag', 'doc', 'flash'].forEach(t => $('pane-' + t).hidden = t !== TAB);
     qa('#rt-tabs button').forEach(b => { b.classList.toggle('act', b.dataset.t === TAB); b.setAttribute('aria-selected', b.dataset.t === TAB ? 'true' : 'false'); });
     ({tend: renderTend, rank: renderRank, sm: renderSM, ag: renderAG, doc: renderDoc, flash: flRender})[TAB]();
@@ -14583,6 +14637,7 @@ async function invDescargarPDF(){
   /* ═══ Eventos ═══ */
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if(b){ TAB = b.dataset.t; render(); } });
   $('per').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if(b){ P = b.dataset.p; render(); } });
+  $('cutSel').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if(b && b.dataset.c !== CUT){ CUT = b.dataset.c; aplicarCorte(); render(); } });
   $('gper').addEventListener('click', e => { const b = e.target.closest('button[data-g]'); if(b){ GP = b.dataset.g; renderGan(); } });
   $('ord').addEventListener('click', e => { const b = e.target.closest('button[data-o]'); if(b){ ORD = b.dataset.o; render(); } });
   $('dias').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if(b){ DIAS = +b.dataset.d; render(); } });
