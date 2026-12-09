@@ -2887,8 +2887,8 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
     <span class="lb">🔀 Corte de farmacia</span>
     <div class="pp" id="rt-cutSel" role="group" aria-label="Corte de farmacia">
       <button type="button" data-c="todo" aria-pressed="true">Todo</button>
-      <button type="button" data-c="antes" aria-pressed="false">Antes · 2 farmacias (hasta 7 dic)</button>
-      <button type="button" data-c="desde" aria-pressed="false">Desde 8 dic · farmacia unificada</button>
+      <button type="button" data-c="antes" aria-pressed="false">Antes · 2 farmacias (hasta 6 dic)</button>
+      <button type="button" data-c="desde" aria-pressed="false">Desde 7 dic · farmacia unificada</button>
     </div>
   </div>
   <p class="cut-ctx" id="rt-cutCtx" hidden></p>
@@ -3653,7 +3653,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-165';
+const APP_VERSION = 'v2026.11.30-166';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -11465,10 +11465,10 @@ function farmNombreBonito(n){
   const i = t.search(/[a-záéíóúñ]/i);
   return i < 0 ? t : t.slice(0, i) + t[i].toUpperCase() + t.slice(i + 1);
 }
-// Antes del 8 dic: la venta de farmacia se acredita al DUEÑO del producto (farmacia del Dr. o de la Dra.), no a quien la cobró.
-// Desde el 8 dic (farmacia unificada): se acredita a quien la vendió, para llevar su trazabilidad y su utilidad.
+// Antes del 7 dic: la venta de farmacia se acredita al DUEÑO del producto (farmacia del Dr. o de la Dra.), no a quien la cobró.
+// Desde el 7 dic (farmacia unificada): se acredita a quien la vendió, para llevar su trazabilidad y su utilidad.
 // Producto compartido (sin dueño): si la cobra una cosmetóloga se acredita al doctor dueño del paciente; si la cobra un doctor, queda con él.
-const FARM_UNIFICA_DESDE = '2026-12-08';   // desde esta fecha la farmacia es una sola (inventario de Skin) y la venta se acredita a quien la hizo
+const FARM_UNIFICA_DESDE = '2026-12-07';   // desde esta fecha la farmacia es una sola (inventario de Skin) y la venta se acredita a quien la hizo
 function farmDoctorAcreditado(prod, atendidoPor, duenoPacienteId, fecha){
   if(prod?.dueno_id && !(fecha && fecha >= FARM_UNIFICA_DESDE)) return prod.dueno_id;
   const quien = CATALOGOS.personal.find(x => x.id === atendidoPor);
@@ -13350,7 +13350,7 @@ function invParseReporte(buf, nombre){
   const wb = XLSX.read(buf, { type:'array' }), norm = s => String(s == null ? '' : s).trim().toUpperCase().replace(/\.$/, '');
   const sh = {}; wb.SheetNames.forEach(n => { sh[norm(n)] = wb.Sheets[n]; });
   if(!sh.REPORTE) throw new Error('No encuentro la hoja “Reporte” en el archivo.');
-  // Farmacia unificada (desde el 8 dic): ya no hacen falta las hojas “DR.” y “DRA.”; solo cuenta la hoja “Reporte”.
+  // Farmacia unificada (desde el 7 dic): ya no hacen falta las hojas “DR.” y “DRA.”; solo cuenta la hoja “Reporte”.
   const filas = n => XLSX.utils.sheet_to_json(sh[n], { header:1, raw:true, defval:null, blankrows:false });
   const rep = filas('REPORTE');
   let corte = null;
@@ -13884,7 +13884,7 @@ async function invDescargarPDF(){
   let LOADED = false, BUSY = false;
   let TAB = 'tend', P = '', ORD = 'ing', DIAS = 30, VERTODOS = false, TLM = 'mes', DLM = 'mes', RKV = null, SLOPEN = null;
   let GP = '';
-  const CORTE_F = '2026-12-08';   // desde esta fecha ambos doctores unifican la farmacia
+  const CORTE_F = '2026-12-07';   // desde esta fecha ambos doctores unifican la farmacia
   let CUT = 'todo', ROWS0 = [], UNL0 = [];
   const TF = {marcas: new Set(), prods: new Set()};
 
@@ -13987,7 +13987,7 @@ async function invDescargarPDF(){
     $('moreR').parentElement.hidden = false;
     let L = ranking(P); const key = {ing: x => x.i, pzs: x => x.q, mg: x => x.mg == null ? -Infinity : x.mg, mp: x => x.mp == null ? -Infinity : x.mp}[ORD];
     L = L.slice().sort((a, b) => key(b) - key(a));
-    if(!L.length){ $('podio').innerHTML = '<div class="alert am" style="grid-column:1/-1;margin:0"><span>' + (CUT === 'desde' ? 'El periodo elegido es anterior al 8 de dic: no hay ventas de farmacia unificada. Cambia el periodo o el corte.' : CUT === 'antes' ? 'El periodo elegido no tiene ventas antes del corte (hasta el 7 de dic). Cambia el periodo o el corte.' : 'Sin ventas en este periodo.') + '</span></div>'; $('tbr').innerHTML = ''; $('moreR').parentElement.hidden = true; return; }
+    if(!L.length){ $('podio').innerHTML = '<div class="alert am" style="grid-column:1/-1;margin:0"><span>' + (CUT === 'desde' ? 'El periodo elegido es anterior al 7 de dic: no hay ventas de farmacia unificada. Cambia el periodo o el corte.' : CUT === 'antes' ? 'El periodo elegido no tiene ventas antes del corte (hasta el 6 de dic). Cambia el periodo o el corte.' : 'Sin ventas en este periodo.') + '</span></div>'; $('tbr').innerHTML = ''; $('moreR').parentElement.hidden = true; return; }
     const val = x => ORD === 'pzs' ? x.q + ' pzas' : ORD === 'mg' ? (x.mg == null ? 'sin costo' : mx(x.mg)) : ORD === 'mp' ? (x.mp == null ? 'sin costo' : pc(x.mp)) : mx(x.i);
     $('podio').innerHTML = L.slice(0, 3).map((x, i) => `<div class="pod p${i + 1}"><span class="wm">${i + 1}</span><div class="rk"><span class="medal m${i + 1}">${i + 1}</span>${['Primer lugar','Segundo lugar','Tercer lugar'][i]}</div><div class="nm">${esc(x.n)}</div><div class="num">${val(x)}</div><div class="det">${x.q} piezas · ${mx(x.i)} ingresos · ${x.mp != null ? pc(x.mp) + ' de margen' : 'sin costo'}</div></div>`).join('');
     const lim = VERTODOS ? L.length : 15;
@@ -14130,7 +14130,7 @@ async function invDescargarPDF(){
     let i0 = 0; for(let i = 1; i <= n; i++){ if(i === n || P[i].d.slice(0, 7) !== P[i0].d.slice(0, 7)){ const mk = P[i0].d.slice(0, 7), x0 = L + slot * i0, x1 = L + slot * i;
       parts.push(`<rect x="${x0}" y="${T}" width="${x1 - x0}" height="${ih}" fill="${bandFill(mk)}"/><text class="vl mu" x="${x0 + 6}" y="${T - 10}">${MESL[+mk.slice(5) - 1]}${NOPROD.has(mk) ? ' · total' : mk === CURM && W >= 520 ? ` (al ${HD})` : ''}</text>`); i0 = i; } }
     for(let v = 0; v <= ymax + 1e-6; v += step) parts.push(`<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v ? kk(v) : '$0'}</text>`);
-    if(CUT === 'todo'){ const ci = P.findIndex(x => (x.last || x.d) >= CORTE_F); if(ci > 0 && ci < n) parts.push(`<line x1="${L + slot * ci}" x2="${L + slot * ci}" y1="${T}" y2="${T + ih}" stroke="#7D3C98" stroke-width="1.5" stroke-dasharray="4 3"/><text class="vl" x="${Math.min(L + slot * ci + 5, W - R - 70)}" y="${T + 12}" fill="#7D3C98" style="font-size:10px;font-weight:700">8 dic · unificada</text>`); }
+    if(CUT === 'todo'){ const ci = P.findIndex(x => (x.last || x.d) >= CORTE_F); if(ci > 0 && ci < n) parts.push(`<line x1="${L + slot * ci}" x2="${L + slot * ci}" y1="${T}" y2="${T + ih}" stroke="#7D3C98" stroke-width="1.5" stroke-dasharray="4 3"/><text class="vl" x="${Math.min(L + slot * ci + 5, W - R - 70)}" y="${T + 12}" fill="#7D3C98" style="font-size:10px;font-weight:700">7 dic · unificada</text>`); }
     const every = Math.max(1, Math.ceil((TLM === 'sem' ? 44 : 20) / slot));
     P.forEach((x, i) => { if(i % every === 0) parts.push(`<text class="ax" x="${X(i)}" y="${H - 12}" text-anchor="middle" style="font-size:10px">${TLM === 'sem' ? lblD(x.d) : +x.d.slice(8)}</text>`); });
     const pts = P.map((x, i) => `${X(i).toFixed(1)},${y(val(x)).toFixed(1)}`);
@@ -14336,7 +14336,7 @@ async function invDescargarPDF(){
     const sat = k => { const A = ALLR.filter(r => r.dr === k), C = ROWS.filter(r => r.dr === k && r.c != null); return {ing: A.reduce((a, r) => a + r.i, 0), q: A.reduce((a, r) => a + r.q, 0), n: A.length, vc: C.reduce((a, r) => a + r.i, 0), cc: C.reduce((a, r) => a + r.q * r.c, 0)}; };
     const S = DR.map(d => sat(d.k)), O = sat(2), T = S.reduce((a, s) => ({ing: a.ing + s.ing, q: a.q + s.q, vc: a.vc + s.vc, cc: a.cc + s.cc}), {ing: O.ing, q: O.q, vc: O.vc, cc: O.cc}), gan = T.vc - T.cc;
     const sh = x => T.ing ? x / T.ing * 100 : 0;
-    el.innerHTML = `<div class="ph"><span class="pi n" style="background:#F1E4F7">🔀</span><div class="pt"><h3>Farmacia unificada · desde el 8 de dic</h3><p class="sub">Un solo total; cada doctor aporta una parte. Es productividad, no “su” farmacia.</p></div></div>
+    el.innerHTML = `<div class="ph"><span class="pi n" style="background:#F1E4F7">🔀</span><div class="pt"><h3>Farmacia unificada · desde el 7 de dic</h3><p class="sub">Un solo total; cada doctor aporta una parte. Es productividad, no “su” farmacia.</p></div></div>
       <div class="ug"><div class="k"><div class="l">Ventas de la farmacia</div><div class="v">${mx(T.ing)}</div><div class="s">${T.q} piezas</div></div>
         <div class="k"><div class="l">Ganancia real</div><div class="v">${mx(gan)}</div><div class="s">${T.vc ? 'margen ' + pc(gan / T.vc * 100) : 'sin costo capturado'}</div></div>
         <div class="k"><div class="l">Ticket promedio</div><div class="v">${ALLR.length ? mx(T.ing / ALLR.length) : '$0'}</div><div class="s">por línea de venta</div></div></div>`
@@ -14345,7 +14345,7 @@ async function invDescargarPDF(){
     const ms = [...new Set(ALLR.map(r => r.mk))].sort().reverse();
     const mst = (mk, k) => { const A = ALLR.filter(r => r.mk === mk && (k == null || r.dr === k)), C = ROWS.filter(r => r.mk === mk && (k == null || r.dr === k) && r.c != null), ing = A.reduce((a, r) => a + r.i, 0), vc = C.reduce((a, r) => a + r.i, 0), cc = C.reduce((a, r) => a + r.q * r.c, 0); return {ing, cc, mg: vc - cc, sin: ing - vc}; };
     const cel = (x, tot) => `<td>${mx(x.ing)}${tot != null ? ` <small class="mut">${tot ? Math.round(x.ing / tot * 100) : 0}%</small>` : ''}</td><td>${mx(x.cc)}</td><td class="pos">${mx(x.mg)}</td>`;
-    const lab = mk => mLab(mk) + (mk === CURM && CUT === 'desde' ? ` (8 al ${HD})` : mk === CURM ? ` (al ${HD})` : '');
+    const lab = mk => mLab(mk) + (mk === CURM && CUT === 'desde' ? ` (7 al ${HD})` : mk === CURM ? ` (al ${HD})` : '');
     const rowsM = ms.map(mk => { const T = mst(mk, null); return `<tr><td class="nom" style="text-align:left;white-space:nowrap">${lab(mk)}</td>${cel(T)}${DR.map(d => cel(mst(mk, d.k), T.ing)).join('')}</tr>`; }).join('');
     const sinT = ms.reduce((a, mk) => a + mst(mk, null).sin, 0);
     el.innerHTML += `<div class="gan-t" style="margin-top:12px"><div class="tw"><table class="mini" style="min-width:760px"><thead><tr><th style="text-align:left" rowspan="2">Mes</th><th colspan="3" style="text-align:center">Farmacia total</th>${DR.map(d => `<th colspan="3" style="text-align:center">${esc(d.s)}</th>`).join('')}</tr><tr>${'<th>Venta</th><th>Costo</th><th>Margen</th>'.repeat(3)}</tr></thead><tbody>${rowsM}</tbody></table></div>
@@ -14603,8 +14603,8 @@ async function invDescargarPDF(){
     $('cutBar').hidden = !cutOn;
     qa('#rt-cutSel button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === CUT ? 'true' : 'false'));
     $('cutCtx').hidden = !(cutOn && CUT !== 'todo');
-    $('cutCtx').textContent = CUT === 'antes' ? 'Solo ventas hasta el 7 de dic · cada doctor con su propia farmacia. Los filtros de periodo y de producto se respetan dentro de este rango.'
-      : CUT === 'desde' ? 'Solo ventas desde el 8 de dic · farmacia unificada: se mide la productividad de cada doctor dentro del total. Los filtros de periodo y de producto se respetan dentro de este rango.' : '';
+    $('cutCtx').textContent = CUT === 'antes' ? 'Solo ventas hasta el 6 de dic · cada doctor con su propia farmacia. Los filtros de periodo y de producto se respetan dentro de este rango.'
+      : CUT === 'desde' ? 'Solo ventas desde el 7 de dic · farmacia unificada: se mide la productividad de cada doctor dentro del total. Los filtros de periodo y de producto se respetan dentro de este rango.' : '';
     ['tend', 'rank', 'sm', 'ag', 'doc', 'flash'].forEach(t => $('pane-' + t).hidden = t !== TAB);
     qa('#rt-tabs button').forEach(b => { b.classList.toggle('act', b.dataset.t === TAB); b.setAttribute('aria-selected', b.dataset.t === TAB ? 'true' : 'false'); });
     ({tend: renderTend, rank: renderRank, sm: renderSM, ag: renderAG, doc: renderDoc, flash: flRender})[TAB]();
