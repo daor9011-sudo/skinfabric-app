@@ -3653,7 +3653,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-164';
+const APP_VERSION = 'v2026.11.30-165';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -13350,7 +13350,7 @@ function invParseReporte(buf, nombre){
   const wb = XLSX.read(buf, { type:'array' }), norm = s => String(s == null ? '' : s).trim().toUpperCase().replace(/\.$/, '');
   const sh = {}; wb.SheetNames.forEach(n => { sh[norm(n)] = wb.Sheets[n]; });
   if(!sh.REPORTE) throw new Error('No encuentro la hoja “Reporte” en el archivo.');
-  if(!sh.DR || !sh.DRA) throw new Error('Faltan las hojas “DR.” y “DRA.” en el archivo.');
+  // Farmacia unificada (desde el 8 dic): ya no hacen falta las hojas “DR.” y “DRA.”; solo cuenta la hoja “Reporte”.
   const filas = n => XLSX.utils.sheet_to_json(sh[n], { header:1, raw:true, defval:null, blankrows:false });
   const rep = filas('REPORTE');
   let corte = null;
@@ -13370,9 +13370,7 @@ function invParseReporte(buf, nombre){
     prods.push({ clave:String(r[0]).trim(), inv:num(r[2]), costo:num(r[3]), cad:invCadReporte(r[5]) }); });
   if(malas.length) throw new Error('La existencia no es un número en los renglones: ' + malas.slice(0, 8).join(', ') + '.');
   if(!prods.length) throw new Error('La hoja “Reporte” no trae productos.');
-  const hoja = n => { const rows = filas(n), h = cab(rows); if(h < 0) throw new Error('La hoja “' + n + '.” no tiene el encabezado “Clave”.');
-    return rows.slice(h + 1).filter(r => r && r[0] != null && String(r[0]).trim() !== '').map(r => ({ clave:String(r[0]).trim(), q:num(r[2]) })); };
-  return { archivo:nombre, corte, filas:prods, dr:hoja('DR'), dra:hoja('DRA') };
+  return { archivo:nombre, corte, filas:prods, dr:[], dra:[] };
 }
 function invCargaPintar(titulo, body, foot){
   document.getElementById('ivc-titulo').textContent = titulo;
@@ -13395,7 +13393,7 @@ function invCargaVista(c){
       <div class="ivc-k"><span>Productos en el reporte</span><b>${c.filas.length} · ${conEx} con existencia</b></div>
       <div class="ivc-k"><span>Piezas en el reporte</span><b>${pzas}</b></div>
     </div>${msg}
-    <p class="ivc-nota">Al cargar, la existencia de cada producto queda igual al reporte, menos lo que se haya vendido en la app después de la hora del reporte. Cada ajuste queda en Movimientos y el dueño de cada producto se toma de las hojas DR. y DRA.</p>`,
+    <p class="ivc-nota">Al cargar, la existencia de cada producto queda igual al reporte, menos lo que se haya vendido en la app después de la hora del reporte. Cada ajuste queda en Movimientos y la farmacia es una sola: ya no se asignan dueños por hoja.</p>`,
     `<button class="appbtn appbtn-s" type="button" data-ivc="cerrar" style="background:var(--g1);color:var(--g6);box-shadow:none">Cancelar</button><button class="appbtn appbtn-p" type="button" id="ivc-ok" data-ivc="aplicar"${viejo ? ' disabled' : ''}>${igual ? 'Actualizar costos' : 'Cargar inventario'}</button>`);
 }
 async function invCargaArchivo(file){
@@ -13407,7 +13405,7 @@ async function invCargaArchivo(file){
   }catch(e){
     console.warn('[SkinFabric] Archivo de inventario no válido:', e);
     INV_CARGA = null;
-    invCargaPintar('No se pudo leer el archivo', invCajaMsg('r', esc2(e.message || 'El archivo no es válido.')) + '<p class="ivc-nota">Sube el archivo tal como lo genera Aspel: hojas “Reporte”, “DR.” y “DRA.”.</p>', invBtnCerrar);
+    invCargaPintar('No se pudo leer el archivo', invCajaMsg('r', esc2(e.message || 'El archivo no es válido.')) + '<p class="ivc-nota">Sube el archivo tal como lo genera Aspel: con la hoja “Reporte”.</p>', invBtnCerrar);
   }
 }
 async function invCargaAplicar(){
@@ -13442,7 +13440,7 @@ function invCargaResultado(r, c){
     ${adv.length ? `<h4 class="ivc-h">Avisos</h4>${invCajaMsg('a', '<ul>' + adv.map(a => '<li>' + esc2(a.texto || a) + '</li>').join('') + '</ul>')}` : ''}`,
     `<button class="appbtn appbtn-s" type="button" data-ivc="cerrar" style="background:var(--g1);color:var(--g6);box-shadow:none">Cerrar</button><button class="appbtn appbtn-p" type="button" data-ivc="excel">⬇ Descargar Excel actualizado</button>`);
 }
-// Excel del inventario ya actualizado, con la misma estructura del reporte (Reporte, DR., DRA.): se puede volver a subir tal cual.
+// Excel del inventario ya actualizado, con la misma estructura del reporte (hoja Reporte): se puede volver a subir tal cual.
 function invDescargarActualizado(){
   const norm = s => String(s || '').trim().toUpperCase(), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const baseDe = p => { const c = String(p.clave || '').trim(), b = c.replace(/\s+DRA$/i, ''); return b !== c && INV_P.some(x => norm(x.clave) === norm(b)) ? b : c; };
@@ -13460,8 +13458,6 @@ function invDescargarActualizado(){
   const meta = [['Reporte de inventario "Empresa de Skin Fabric"'], [txt], ['Almacenes:', ''], ['Listas de precios:', 'A'], ['Configuración utilidad:', 'Margen'], ['Generado por:', 'SKIN FABRIC (app)'], []];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, sheet(meta.concat([cab], [...juntos.values()]), [18, 58, 16, 20, 12, 14]), 'Reporte');
-  XLSX.utils.book_append_sheet(wb, sheet([cab].concat(L.filter(p => /carlos/i.test(invDuenoNombre(p.dueno_id))).map(fila)), [18, 58, 16, 20, 12, 14]), 'DR.');
-  XLSX.utils.book_append_sheet(wb, sheet([cab].concat(L.filter(p => /alejandra/i.test(invDuenoNombre(p.dueno_id))).map(fila)), [18, 58, 16, 20, 12, 14]), 'DRA.');
   XLSX.writeFile(wb, `inventario_actualizado_${isoLocal(new Date())}.xlsx`);
 }
 
