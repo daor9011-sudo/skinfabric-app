@@ -3655,7 +3655,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-167';
+const APP_VERSION = 'v2026.11.30-168';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -4386,7 +4386,7 @@ function gastoFilasFiltradas(){
 
   return GASTO_ROWS.filter(g=>{
     if(catActiva !== 'todos' && g.categoria !== catActiva) return false;
-    if(doctorId && g.creado_por !== doctorId) return false;
+    if(doctorId){ const dn = GASTO_PERSONAL.find(p => p.id === doctorId)?.nombre, k = gastoClaveDoc(dn); if(g.asociado ? !(g.asociado === 'ambos' || g.asociado === k) : g.creado_por !== doctorId) return false; }
     if(facturacion && g.facturacion !== facturacion) return false;
     if(desde && g.fecha < desde) return false;
     if(hasta && g.fecha > hasta) return false;
@@ -4407,12 +4407,11 @@ const DOC_COLORS_GASTO = ['#1B3A6B','#7D3C98','#2E7D4F','#9A6010','#A3376B'];
 function renderGastoKpis(filas){
   const cont = document.getElementById('gasto-kpis');
   const total = filas.reduce((a,g)=> a + Number(g.monto||0), 0);
-  const porPersona = {};
-  filas.forEach(g=>{ const nombre = g.personal?.nombre || '—'; porPersona[nombre] = (porPersona[nombre]||0) + Number(g.monto||0); });
+  const porDoc = gastoPorDoctor(filas);
   let html = `<div class="kpi-card"><div class="ico">💸</div><div class="kpi-label">Gasto total</div><div class="kpi-val">${fmtMoney(total)}</div></div>`;
   GASTO_PERSONAL.forEach((p, i)=>{
-    const val = porPersona[p.nombre] || 0;
-    html += `<div class="kpi-card" style="border-left:4px solid ${DOC_COLORS_GASTO[i % DOC_COLORS_GASTO.length]}"><div class="ico">🩺</div><div class="kpi-label">${esc2(p.nombre)}</div><div class="kpi-val">${fmtMoney(val)}</div></div>`;
+    const d = porDoc[p.nombre] || { propio:0, ambos:0 }, val = d.propio + d.ambos;
+    html += `<div class="kpi-card" style="border-left:4px solid ${DOC_COLORS_GASTO[i % DOC_COLORS_GASTO.length]}"><div class="ico">🩺</div><div class="kpi-label">${esc2(p.nombre)}</div><div class="kpi-val">${fmtMoney(val)}</div>${d.ambos > 0 ? `<div class="kpi-sub">propio ${fmtMoney(d.propio)} + ${fmtMoney(d.ambos)} (mitad de “Ambos”)</div>` : ''}</div>`;
   });
   cont.innerHTML = html;
 }
@@ -4451,8 +4450,8 @@ function renderGastoCharts(filas){
     legendCat.innerHTML = GASTO_CATEGORIAS.map(c=> `<div class="leg-item"><span class="leg-dot" style="background:${c.color}"></span>${c.label}</div>`).join('');
   }
 
-  const porPersona = {};
-  filas.forEach(g=>{ const nombre = g.personal?.nombre || '—'; porPersona[nombre] = (porPersona[nombre]||0) + Number(g.monto||0); });
+  const porDocG = gastoPorDoctor(filas), porPersona = {};
+  Object.keys(porDocG).forEach(n => { porPersona[n] = porDocG[n].propio + porDocG[n].ambos; });
   const nombres = GASTO_PERSONAL.map(p=>p.nombre);
   if(chartGastoDoc) chartGastoDoc.destroy();
   chartGastoDoc = new Chart(canvasDoc.getContext('2d'), {
@@ -4535,6 +4534,17 @@ function renderGastoTabla(filas){
   });
 }
 
+// Gasto asociado: 'dr' = Dr. Carlos, 'dra' = Dra. Alejandra, 'ambos' = se reparte 50/50. Sin dato (null) se toma al doctor que lo agregó.
+const gastoClaveDoc = nombre => /carlos/i.test(nombre || '') ? 'dr' : /alejandra/i.test(nombre || '') ? 'dra' : null;
+function gastoPorDoctor(filas){
+  const r = {};
+  GASTO_PERSONAL.forEach(p => { r[p.nombre] = { propio:0, ambos:0 }; });
+  filas.forEach(g => { const m = Number(g.monto || 0);
+    if(g.asociado === 'ambos'){ GASTO_PERSONAL.forEach(p => { r[p.nombre].ambos += m / 2; }); return; }
+    const nombre = g.asociado === 'dr' ? GASTO_PERSONAL.find(p => gastoClaveDoc(p.nombre) === 'dr')?.nombre : g.asociado === 'dra' ? GASTO_PERSONAL.find(p => gastoClaveDoc(p.nombre) === 'dra')?.nombre : g.personal?.nombre;
+    if(nombre && r[nombre]) r[nombre].propio += m; });
+  return r;
+}
 const GASTO_ASOCIADO_LBL = { ambos:'Ambos', dr:'Dr. Carlos', dra:'Dra. Alejandra' };
 let GASTO_EDIT_ID = null;
 function abrirModalEditarGasto(id){
