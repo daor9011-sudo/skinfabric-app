@@ -3084,6 +3084,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
             <div id="gasto-hints"></div>
           </div>
           <div class="fg"><label>Monto ($)</label><input type="number" id="gasto-monto" min="0.01" step="0.01" placeholder="0.00"/></div>
+          <div class="fg"><label>Gasto asociado</label><select id="gasto-asociado"><option value="">Seleccionar...</option><option value="ambos">Ambos</option><option value="dr">Dr. Carlos</option><option value="dra">Dra. Alejandra</option></select></div>
           <div class="fg"><label>Descripción del gasto</label><textarea id="gasto-descripcion" rows="2" placeholder="¿En qué se gastó?"></textarea></div>
           <div class="fg">
             <label>Facturación</label>
@@ -3119,7 +3120,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
       <div class="excl-filters" id="gasto-pills"></div>
       <div class="tx-table-wrap">
         <table class="tx-table">
-          <thead><tr><th>Fecha</th><th>Categoría</th><th>Monto</th><th>Facturación</th><th>Agregado por</th><th>Registrado el</th><th>Descripción</th><th style="width:78px"></th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Categoría</th><th>Monto</th><th>Facturación</th><th>Asociado</th><th>Agregado por</th><th>Registrado el</th><th>Descripción</th><th style="width:78px"></th></tr></thead>
           <tbody id="gasto-tbody"></tbody>
         </table>
         <div class="empty-note" id="gasto-empty" style="display:none">Sin gastos para este filtro.</div>
@@ -3533,6 +3534,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
         <div class="form-group"><label>Fecha del gasto</label><input type="date" id="editg-fecha"/></div>
         <div class="form-group"><label>Categoría</label><select id="editg-categoria"></select></div>
         <div class="form-group"><label>Monto ($)</label><input type="number" id="editg-monto" min="0.01" step="0.01"/></div>
+        <div class="form-group"><label>Gasto asociado</label><select id="editg-asociado"><option value="">Seleccionar...</option><option value="ambos">Ambos</option><option value="dr">Dr. Carlos</option><option value="dra">Dra. Alejandra</option></select></div>
         <div class="form-group full"><label>Descripción del gasto</label><textarea id="editg-descripcion" rows="2" style="width:100%;background:#fff;border:1px solid var(--g2);border-radius:8px;padding:9px 10px;font-size:12.5px;color:var(--navy);font-family:inherit;resize:vertical;min-height:56px"></textarea></div>
         <div class="form-group full">
           <label>Facturación</label>
@@ -3653,7 +3655,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-166';
+const APP_VERSION = 'v2026.11.30-167';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -4287,11 +4289,11 @@ function aplicarVisibilidadFormGasto(){
 async function cargarGastos(){
   aplicarVisibilidadFormGasto();
   const tbody = document.getElementById('gasto-tbody');
-  tbody.innerHTML = '<tr><td colspan="8" class="empty-note">Cargando...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="9" class="empty-note">Cargando...</td></tr>';
 
   const [personalRes, gastosRes] = await Promise.all([
     sb.from('personal').select('id,nombre').eq('activo', true).eq('rol', 'doctor').contains('permisos', { puede_ver_gastos:true }).order('nombre'),
-    sb.from('gastos').select('id,fecha,categoria,monto,descripcion,facturacion,creado_por,created_at,personal(nombre)').order('fecha', { ascending:false }).order('created_at', { ascending:false }),
+    sb.from('gastos').select('id,fecha,categoria,monto,descripcion,facturacion,asociado,creado_por,created_at,personal(nombre)').order('fecha', { ascending:false }).order('created_at', { ascending:false }),
   ]);
   if(personalRes.error) console.error('[SkinFabric] Error cargando personal de gastos:', personalRes.error);
   if(gastosRes.error){ console.error('[SkinFabric] Error cargando gastos:', gastosRes.error); tbody.innerHTML = '<tr><td colspan="8" class="empty-note">No se pudo cargar.</td></tr>'; return; }
@@ -4507,6 +4509,7 @@ function renderGastoTabla(filas){
       <td><span class="badge-cat cat-${cat.id}">${cat.label}</span></td>
       <td class="monto-cell">${fmtMoney(g.monto)}</td>
       <td><span class="badge-fact fact-${fact.id}">${fact.label}</span></td>
+      <td><b>${esc2(GASTO_ASOCIADO_LBL[g.asociado] || '—')}</b></td>
       <td class="autor-cell"><b>${esc2(g.personal?.nombre || '—')}</b></td>
       <td class="autor-cell">${fmtFechaHora(g.created_at)}</td>
       <td>${esc2(g.descripcion)}</td>
@@ -4532,6 +4535,7 @@ function renderGastoTabla(filas){
   });
 }
 
+const GASTO_ASOCIADO_LBL = { ambos:'Ambos', dr:'Dr. Carlos', dra:'Dra. Alejandra' };
 let GASTO_EDIT_ID = null;
 function abrirModalEditarGasto(id){
   const g = GASTO_ROWS.find(x=>x.id === id);
@@ -4542,6 +4546,7 @@ function abrirModalEditarGasto(id){
   document.getElementById('editg-categoria').value = g.categoria;
   document.getElementById('editg-monto').value = g.monto;
   document.getElementById('editg-descripcion').value = g.descripcion || '';
+  document.getElementById('editg-asociado').value = g.asociado || '';
   const valorFact = g.facturacion || 'no_facturado';
   document.querySelectorAll('#editg-fact-group input').forEach(input=>{
     input.checked = input.value === valorFact;
@@ -4562,6 +4567,7 @@ document.getElementById('editg-btn-guardar')?.addEventListener('click', async ()
   const monto = Number(document.getElementById('editg-monto').value || 0);
   const descripcion = document.getElementById('editg-descripcion').value.trim();
   const facturacion = document.querySelector('#editg-fact-group input:checked')?.value || 'no_facturado';
+  const asociado = document.getElementById('editg-asociado').value || null;
 
   if(!fecha){ alertaCampo('editg-fecha', 'Selecciona la fecha del gasto.'); return; }
   if(!categoria){ alertaCampo('editg-categoria', 'Selecciona la categoría.'); return; }
@@ -4570,7 +4576,7 @@ document.getElementById('editg-btn-guardar')?.addEventListener('click', async ()
 
   const btn = document.getElementById('editg-btn-guardar');
   btn.disabled = true; btn.textContent = 'Guardando...';
-  const { error } = await sb.from('gastos').update({ fecha, categoria, monto, descripcion, facturacion }).eq('id', GASTO_EDIT_ID);
+  const { error } = await sb.from('gastos').update({ fecha, categoria, monto, descripcion, facturacion, asociado }).eq('id', GASTO_EDIT_ID);
   btn.disabled = false; btn.textContent = 'Guardar cambios';
   if(error){ console.error('[SkinFabric] Error editando gasto:', error); toast('No se pudo guardar el cambio.'); return; }
   toast('✓ Gasto actualizado.');
@@ -4608,22 +4614,25 @@ document.getElementById('gasto-btn-guardar')?.addEventListener('click', async ()
   const doctorAsociado = document.getElementById('gasto-doctor-asociado').value;
   const creadoPor = doctorAsociado;
   const facturacion = document.querySelector('#gasto-fact-group input:checked')?.value || 'no_facturado';
+  const asociado = document.getElementById('gasto-asociado').value;
 
   if(!doctorAsociado){ alertaCampo('gasto-doctor-asociado', 'Selecciona a qué doctor/a se asocia este gasto.'); return; }
   if(!fecha){ alertaCampo('gasto-fecha', 'Selecciona la fecha del gasto.'); return; }
   if(!categoria){ alertaCampo('gasto-categoria', 'Selecciona la categoría.'); return; }
   if(!(monto > 0)){ alertaCampo('gasto-monto', 'El monto debe ser mayor a $0.'); return; }
+  if(!asociado){ alertaCampo('gasto-asociado', 'Selecciona a quién se asocia el gasto: Ambos, Dr. Carlos o Dra. Alejandra.'); return; }
   if(!descripcion){ alertaCampo('gasto-descripcion', 'La descripción del gasto es obligatoria.'); return; }
 
   const btn = document.getElementById('gasto-btn-guardar');
   btn.disabled = true; btn.textContent = 'Guardando...';
-  const { error } = await sb.from('gastos').insert({ fecha, categoria, monto, descripcion, facturacion, creado_por: creadoPor });
+  const { error } = await sb.from('gastos').insert({ fecha, categoria, monto, descripcion, facturacion, asociado, creado_por: creadoPor });
   btn.disabled = false; btn.textContent = '✓ Guardar gasto';
   if(error){ console.error('[SkinFabric] Error guardando gasto:', error); toast('No se pudo guardar el gasto.'); return; }
 
   toast('✓ Gasto guardado.');
   document.getElementById('gasto-monto').value = '';
   document.getElementById('gasto-descripcion').value = '';
+  document.getElementById('gasto-asociado').value = '';
   // Al admin se le limpia (no tiene un "propio" al cual volver); al doctor se le deja tal cual
   // quedó, por si va a registrar varios gastos seguidos asociados a la misma persona.
   if(MI_PERFIL?.rol === 'admin') document.getElementById('gasto-doctor-asociado').value = '';
@@ -4647,6 +4656,7 @@ document.getElementById('gasto-btn-exportar')?.addEventListener('click', ()=>{
       'Categoría': cat.label.replace(/^\S+\s/, ''),
       'Monto': Number(g.monto||0),
       'Facturación': fact.label,
+      'Asociado': GASTO_ASOCIADO_LBL[g.asociado] || '',
       'Agregado por': g.personal?.nombre || '',
       'Registrado el': fmtFechaHora(g.created_at),
       'Descripción': g.descripcion || '',
