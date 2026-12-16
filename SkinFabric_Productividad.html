@@ -3655,7 +3655,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-168';
+const APP_VERSION = 'v2026.11.30-169';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -7972,6 +7972,33 @@ document.getElementById('cierre-date-input').addEventListener('change', (e)=>{
   actualizarCierreUI();
 });
 document.getElementById('cierre-doctor').addEventListener('change', cargarCierre);
+
+// ── Cambio de día automático ──
+// Si la app se queda abierta de un día a otro (pestaña o app del celular), la fecha del registro, del cierre y de gastos
+// se quedaba en la del día anterior y había que cambiarla a mano. Ahora, al cambiar el día, lo que estaba en "hoy" pasa al nuevo día.
+// Respeta lo que se eligió a propósito: una fecha de otro día solo se mueve si el formulario de registro está vacío.
+let APP_DIA = isoLocal(new Date());
+function revisarCambioDeDia(){
+  const hoy = isoLocal(new Date());
+  if(hoy === APP_DIA) return;
+  const ayer = APP_DIA; APP_DIA = hoy;
+  try{
+    const reg = document.getElementById('reg-fecha');
+    if(reg && (!reg.value || reg.value === ayer || REG_SERV_SEL.size === 0)) reg.value = hoy;
+    const gf = document.getElementById('gasto-fecha');
+    if(gf && (!gf.value || gf.value === ayer)) gf.value = hoy;
+    if(isoLocal(CIERRE_FECHA) === ayer){
+      CIERRE_FECHA = new Date();
+      if(document.getElementById('app-screen-cierre').classList.contains('act')) actualizarCierreUI();
+    }
+    if(MI_PERFIL) refrescarPantallaActivaPorRealtime();
+    toast('Nuevo día: ' + hoy.split('-').reverse().join('/'));
+  }catch(e){ console.error('[SkinFabric] Error al cambiar de día:', e); }
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') revisarCambioDeDia(); });
+window.addEventListener('focus', revisarCambioDeDia);
+window.addEventListener('pageshow', revisarCambioDeDia);
+setInterval(revisarCambioDeDia, 30000);
 document.querySelector('.s3-segment button[data-screen2="cierre"]').addEventListener('click', ()=> actualizarCierreUI());
 
 document.querySelectorAll('#app-screen-cierre .prm-tab-btn').forEach(btn=>{
