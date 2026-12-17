@@ -3655,7 +3655,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-169';
+const APP_VERSION = 'v2026.11.30-170';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -8596,7 +8596,7 @@ async function cierreMesGastos(periodo){
   const f = new Date(y, mo - 1, 1), fa = new Date(y, mo - 2, 1);
   const desde = isoLocal(primerDiaMes(f)), hasta = isoLocal(ultimoDiaMes(f));
   const desdeAnt = isoLocal(primerDiaMes(fa)), hastaAnt = isoLocal(ultimoDiaMes(fa));
-  const { data, error } = await sb.from('gastos').select('fecha,categoria,monto,descripcion,facturacion,creado_por,personal(nombre,rol)')
+  const { data, error } = await sb.from('gastos').select('fecha,categoria,monto,descripcion,facturacion,asociado,creado_por,personal(nombre,rol)')
     .gte('fecha', desdeAnt).lte('fecha', hasta).order('monto', { ascending:false }).limit(5000);
   if(error){ console.error('[SkinFabric] Error cargando gastos del cierre de mes:', error); toast('Ojo: no se pudieron cargar los gastos; el PDF saldrá sin esa sección.'); return null; }
   const lista = (data || []).filter(g => g.fecha >= desde && g.fecha <= hasta);
@@ -8696,8 +8696,14 @@ function cierreMesPaginasHtml(periodo, d, nombreMes){
       (porCat[g.categoria] = porCat[g.categoria] || { n: 0, v: 0 }); porCat[g.categoria].n++; porCat[g.categoria].v += v;
       const fk = porFac[g.facturacion] !== undefined ? g.facturacion : 'no_facturado';
       porFac[fk] += v; if(fk === 'no_facturado') nNoFac++;
-      const nom = g.personal?.nombre || 'Sin asignar';
-      (porNom[nom] = porNom[nom] || { n: 0, v: 0, rol: g.personal?.rol || '' }); porNom[nom].n++; porNom[nom].v += v;
+      // "Gasto asociado": Ambos se reparte 50/50 entre los dos doctores; Dr./Dra. va completo; sin dato, a quien lo capturó.
+      const dd = comResolverDoctores();
+      const partes = g.asociado === 'ambos' ? [[dd.docOtro, v / 2], [dd.docAlejandra, v / 2]]
+        : g.asociado === 'dr' ? [[dd.docOtro, v]] : g.asociado === 'dra' ? [[dd.docAlejandra, v]] : [[g.personal ? { nombre: g.personal.nombre, rol: g.personal.rol } : null, v]];
+      partes.forEach(([pp, vv]) => {
+        const nom = pp?.nombre || 'Sin asignar';
+        (porNom[nom] = porNom[nom] || { n: 0, v: 0, rol: pp?.rol || '' }); porNom[nom].n++; porNom[nom].v += vv;
+      });
     });
     const cats = Object.entries(porCat).map(([id, x]) => ({ id, ...x, info: gastoCategoriaInfo(id) })).sort((a, b) => b.v - a.v);
     const mxc = Math.max(1, ...cats.map(c => c.v));
@@ -8743,7 +8749,7 @@ ${totalIng > 0 && gasto > 0 && res >= 0 ? `<h2 class="d">De cada $100 que entrar
 <div class="flow"><i class="g" style="width:${pctG.toFixed(2)}%">Gasto · $${Math.round(pctG)}</i><i class="r" style="width:${(100 - pctG).toFixed(2)}%">Resultado · $${Math.round(100 - pctG)}</i></div>` : ''}
 ${gasto > 0 ? `<div class="two">
  <div><h2 class="d">Gasto por categoría</h2>${crowG}</div>
- <div><h2 class="d">Por facturación</h2>${fseg}${frow}<h2 class="d" style="margin-top:16px">Registrado a nombre de</h2>${nrow}</div>
+ <div><h2 class="d">Por facturación</h2>${fseg}${frow}<h2 class="d" style="margin-top:16px">Asociado a (Ambos al 50%)</h2>${nrow}</div>
 </div>
 ${bloqueFarm}
 <h2 class="d">Los ${top5.length} gastos más grandes del mes</h2>
@@ -9444,7 +9450,7 @@ async function cargarDashboard(){
 
   let qg = null;
   if(verGasto){
-    qg = sb.from('gastos').select('fecha,categoria,monto,creado_por').order('fecha', { ascending:true }).limit(5000);
+    qg = sb.from('gastos').select('fecha,categoria,monto,creado_por,asociado').order('fecha', { ascending:true }).limit(5000);
     if(desde) qg = qg.gte('fecha', desde);
     if(hasta) qg = qg.lte('fecha', hasta);
   }
@@ -9566,7 +9572,7 @@ async function dashHistIniciar(miReqId, verGasto){
   try{
     const [all, gastos, farm] = await Promise.all([
       dashPaginar(() => rango(sb.from('consultas').select('id,fecha,monto,monto_2,medio_pago,medio_pago_2,paciente_id,doctor_id,doctor:personal!doctor_id(nombre,rol),pacientes(dueno_id,dueno:personal!dueno_id(nombre,rol)),consulta_servicios(tipo_servicio_id,monto,atendido_por,catalogo_tipos_servicio(nombre),atendido:personal(nombre,rol))').eq('deleted', false).eq('no_vino', false)).order('fecha', { ascending:true }).order('id', { ascending:true })),
-      verGasto ? dashPaginar(() => rango(sb.from('gastos').select('id,fecha,categoria,monto,creado_por')).order('fecha', { ascending:true }).order('id', { ascending:true })) : Promise.resolve([]),
+      verGasto ? dashPaginar(() => rango(sb.from('gastos').select('id,fecha,categoria,monto,creado_por,asociado')).order('fecha', { ascending:true }).order('id', { ascending:true })) : Promise.resolve([]),
       verGasto ? dashPaginar(() => rango(sb.from('farmacia_ventas').select('id,fecha,doctor_id,monto')).order('fecha', { ascending:true }).order('id', { ascending:true })) : Promise.resolve([]),
     ]);
     let prod = [];
@@ -9618,7 +9624,7 @@ function dashSerieFin(src){
   const { docAlejandra, docOtro } = comResolverDoctores();
   const porFecha = {};
   const add = (f, i, g) => { const m = porFecha[f] || (porFecha[f] = [0, 0]); m[0] += i; m[1] += g; };
-  src.gastos.forEach(g => { if(!doctorId || g.creado_por === doctorId) add(g.fecha, 0, Number(g.monto || 0)); });
+  src.gastos.forEach(g => { const pg = gastoParteDoctor(g, doctorId); if(pg) add(g.fecha, 0, pg); });
   src.farm.forEach(f => { if(!doctorId || f.doctor_id === doctorId) add(f.fecha, Number(f.monto || 0), 0); });
   const esDocConocido = doctorId && (doctorId === docAlejandra?.id || doctorId === docOtro?.id);
   if(esDocConocido){ const esAle = doctorId === docAlejandra.id; src.prod.forEach(r => add(r.fecha, esAle ? r.comAlejandra : r.comOtro, 0)); }
@@ -9871,13 +9877,24 @@ function inicialesPersona(nombre){
 // ============================================================
 // Gasto y margen bruto en el Dashboard (solo con permiso de Gastos y sin filtro de tipo de servicio).
 //  · Global: ingreso = ingreso total del Dashboard; gasto = todos los gastos del periodo; margen = ingreso − gasto.
-//  · Por doctor: ingreso = PRODUCTIVIDAD (la misma de Comisiones, suma exacta al total); gasto = gastos registrados
-//    a su nombre (creado_por). Con un doctor filtrado, la tarjeta de ingreso pasa a mostrar su productividad.
+//  · Por doctor: ingreso = PRODUCTIVIDAD (la misma de Comisiones, suma exacta al total); gasto = gastos asociados
+//    a él/ella (Gasto asociado; Ambos se reparte 50/50). Con un doctor filtrado, la tarjeta de ingreso pasa a mostrar su productividad.
 // ============================================================
 const DASH_COL_ALE = '#2ABFBF', DASH_COL_OTRO = '#2F6FD0';
 function dashFinActivo(){ return dashVerGasto() && DASH_FIN_OK && !document.getElementById('dash-tipo').value; }
+// Parte de un gasto que le toca a un doctor según "Gasto asociado": Ambos = mitad y mitad, Dr./Dra. = completo, sin dato = quien lo capturó.
+// Sin doctor filtrado devuelve el monto completo.
+function gastoParteDoctor(g, doctorId){
+  const m = Number(g.monto || 0);
+  if(!doctorId) return m;
+  const { docAlejandra, docOtro } = comResolverDoctores();
+  const k = doctorId === docAlejandra?.id ? 'dra' : doctorId === docOtro?.id ? 'dr' : null;
+  if(g.asociado === 'ambos') return k ? m / 2 : 0;
+  if(g.asociado === 'dr' || g.asociado === 'dra') return g.asociado === k ? m : 0;
+  return g.creado_por === doctorId ? m : 0;
+}
 function dashGastoDe(doctorId){
-  return DASH_GASTOS.filter(g => !doctorId || g.creado_por === doctorId).reduce((a,g)=> a + Number(g.monto || 0), 0);
+  return DASH_GASTOS.reduce((a,g)=> a + gastoParteDoctor(g, doctorId), 0);
 }
 function dashProdDe(doc, docAle){
   if(!doc) return 0;
@@ -9890,7 +9907,7 @@ function dashFinDatos(ingresoLegacy){
   const { docAlejandra, docOtro } = comResolverDoctores();
   const porFecha = {};
   const add = (f, i, g) => { const m = porFecha[f] || (porFecha[f] = [0,0]); m[0] += i; m[1] += g; };
-  DASH_GASTOS.forEach(g => { if(!doctorId || g.creado_por === doctorId) add(g.fecha, 0, Number(g.monto || 0)); });
+  DASH_GASTOS.forEach(g => { const pg = gastoParteDoctor(g, doctorId); if(pg) add(g.fecha, 0, pg); });
   DASH_FARM.forEach(f => { if(!doctorId || f.doctor_id === doctorId) add(f.fecha, Number(f.monto || 0), 0); });
   const farmTot = dashFarmDe(doctorId || null);
   let ing, label, sub;
@@ -9937,7 +9954,7 @@ function dashFarmDe(doctorId){
   return DASH_FARM.filter(f => !doctorId || f.doctor_id === doctorId).reduce((a,f)=> a + Number(f.monto || 0), 0);
 }
 function dashFarmGastoDe(doctorId){
-  return DASH_GASTOS.filter(g => g.categoria === 'farmacia' && (!doctorId || g.creado_por === doctorId)).reduce((a,g)=> a + Number(g.monto || 0), 0);
+  return DASH_GASTOS.filter(g => g.categoria === 'farmacia').reduce((a,g)=> a + gastoParteDoctor(g, doctorId), 0);
 }
 // Venta de farmacia agrupada por día o mes (para las gráficas de tendencia)
 function dashFarmPorClave(modo){
@@ -10026,7 +10043,7 @@ function renderDashRubros(){
     });
   });
   farm.forEach(f => { sFV[f.fecha] = (sFV[f.fecha] || 0) + Number(f.monto || 0); });
-  DASH_GASTOS.forEach(g => { if(g.categoria === 'farmacia' && (!doctorId || g.creado_por === doctorId)) sFG[g.fecha] = (sFG[g.fecha] || 0) + Number(g.monto || 0); });
+  DASH_GASTOS.forEach(g => { if(g.categoria === 'farmacia'){ const pg = gastoParteDoctor(g, doctorId); if(pg) sFG[g.fecha] = (sFG[g.fecha] || 0) + pg; } });
   const fechas = [...new Set([...Object.keys(DASH_FIN_SERIE || {}), ...Object.keys(sFV), ...Object.keys(sFG)])].sort();
   const ser = m => fechas.map(f => m[f] || 0);
   let acc = 0; const sMF = fechas.map(f => (acc += (CT.porFecha[f] || 0)));
@@ -10411,15 +10428,15 @@ function dashFinCaraACara(dA, dB, cA, cB){
 function renderDashGasto(rangoTxt){
   const doctorId = document.getElementById('dash-doctor').value;
   const { docAlejandra, docOtro } = comResolverDoctores();
-  const lista = DASH_GASTOS.filter(g => !doctorId || g.creado_por === doctorId);
-  const total = lista.reduce((a,g)=> a + Number(g.monto || 0), 0);
-  const porCat = {}; lista.forEach(g => { porCat[g.categoria] = (porCat[g.categoria] || 0) + Number(g.monto || 0); });
+  const lista = DASH_GASTOS.map(g => ({ categoria:g.categoria, monto:gastoParteDoctor(g, doctorId) })).filter(g => g.monto > 0);
+  const total = lista.reduce((a,g)=> a + g.monto, 0);
+  const porCat = {}; lista.forEach(g => { porCat[g.categoria] = (porCat[g.categoria] || 0) + g.monto; });
   const nombreCat = id => gastoCategoriaInfo(id).label.replace(/^\S+\s/, '');
   const cats = Object.keys(porCat).filter(c => porCat[c] > 0).sort((a,b)=> porCat[b] - porCat[a]);
   const mx = Math.max(...cats.map(c => porCat[c]), 1);
   const docNom = doctorId ? ((CATALOGOS.personal || []).find(p => p.id === doctorId)?.nombre || '') : '';
   document.getElementById('dash-gasto-periodo').textContent = rangoTxt;
-  document.getElementById('dash-gasto-sub').textContent = doctorId ? ('Gasto registrado a nombre de ' + docNom) : 'Global y por doctor';
+  document.getElementById('dash-gasto-sub').textContent = doctorId ? ('Gasto asociado a ' + docNom + ' (Ambos al 50%)') : 'Global y por doctor';
   document.getElementById('dash-gasto-t1').textContent = (doctorId ? 'Del doctor' : 'Global') + ' · ' + fmtMoney0(total);
   document.getElementById('dash-gasto-bars').innerHTML = cats.length
     ? cats.map(c => `<div class="gx-row"><span>${esc2(nombreCat(c))}</span><div class="tr"><i style="width:${porCat[c] / mx * 100}%"></i></div><b>${fmtMoney0(porCat[c])}</b><small>${(porCat[c] / total * 100).toFixed(2)}%</small></div>`).join('')
@@ -10428,7 +10445,7 @@ function renderDashGasto(rangoTxt){
   const colTbl = document.getElementById('dash-gasto-tbl-col');
   if(doctorId || !docAlejandra || !docOtro){ colTbl.style.display = 'none'; return; }
   colTbl.style.display = '';
-  const gDoc = (id, c) => DASH_GASTOS.filter(g => g.creado_por === id && g.categoria === c).reduce((a,g)=> a + Number(g.monto || 0), 0);
+  const gDoc = (id, c) => DASH_GASTOS.filter(g => g.categoria === c).reduce((a,g)=> a + gastoParteDoctor(g, id), 0);
   const filas = cats.map(c => { const o = gDoc(docOtro.id, c), a = gDoc(docAlejandra.id, c); return `<tr><td>${esc2(nombreCat(c))}</td><td class="cb">${o ? fmtMoney0(o) : '—'}</td><td class="ca">${a ? fmtMoney0(a) : '—'}</td><td>${fmtMoney0(porCat[c])}</td></tr>`; }).join('');
   document.getElementById('dash-gasto-tbl').innerHTML = `<table class="gx-tbl"><thead><tr><th>Categoría</th><th class="hb">${esc2(docOtro.nombre.split(' ').slice(0,2).join(' '))}</th><th class="ha">${esc2(docAlejandra.nombre.split(' ').slice(0,2).join(' '))}</th><th>Total</th></tr></thead><tbody>${filas}</tbody><tfoot><tr><td>Total</td><td>${fmtMoney0(dashGastoDe(docOtro.id))}</td><td>${fmtMoney0(dashGastoDe(docAlejandra.id))}</td><td style="color:#B8481F">${fmtMoney0(total)}</td></tr></tfoot></table>`;
 }
