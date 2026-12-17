@@ -199,11 +199,18 @@ body.rol-cosm #cierre-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!importa
 .mqd .pend{display:inline-block;background:#fff6e0;color:#8a5a00;border-radius:99px;padding:1px 9px;font-size:11.5px;font-weight:700}
 .mqd .cerrar{margin-top:14px;border:1.5px solid var(--g2);background:#fff;border-radius:99px;padding:7px 14px;font:600 12.5px var(--font-b);cursor:pointer;color:var(--navy)}
 #mq-saldo:empty{display:none}
-.mq-saldo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:14px 0 4px;padding:14px 18px;border:1.5px solid #f0dcae;background:#fffaf0;border-radius:16px}
-.mq-saldo .ic{width:42px;height:42px;border-radius:12px;background:#F2B84B;display:grid;place-items:center;font-size:20px;flex:none}
-.mq-saldo .lb{font:800 10.5px var(--font-b);letter-spacing:.8px;text-transform:uppercase;color:#8a5a00}
-.mq-saldo .nm{font-family:var(--font-d);font-size:28px;font-weight:800;letter-spacing:-.5px;line-height:1.15}
-.mq-saldo .tx{flex:1;min-width:220px;font-size:13px;color:var(--g6);line-height:1.5}
+.mq-strip{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+.mq-chip{flex:1 1 230px;min-width:0;display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--g2);background:#fff;border-radius:12px;text-align:left;font:inherit;color:inherit;cursor:default}
+.mq-chip.more{cursor:pointer}.mq-chip.more:hover,.mq-chip.on{border-color:#e6c27a;background:#fffaf0}
+.mq-chip .ic{width:28px;height:28px;border-radius:8px;background:#fdf1d6;display:grid;place-items:center;font-size:14px;flex:none}
+.mq-chip .bd{min-width:0;flex:1}
+.mq-chip .lb{font:800 9.5px var(--font-b);letter-spacing:.7px;text-transform:uppercase;color:#8a5a00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mq-chip .nm{font-family:var(--font-d);font-size:17px;font-weight:800;letter-spacing:-.3px;line-height:1.2}
+.mq-chip .sb{font-size:11px;color:var(--g6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mq-chip .sb b{color:var(--navy);font-weight:700}
+.mq-chip .cv{font-size:10px;color:var(--g6);flex:none}
+.mq-more{margin:4px 0 2px;padding:9px 14px;border:1px solid #f0dcae;background:#fffaf0;border-radius:12px;font-size:12px;color:var(--g6);line-height:1.55}
+.mq-more[hidden]{display:none}
 @media (max-width:720px){.mqd .cols{grid-template-columns:1fr}.mq .go{display:none}}
 @media (prefers-reduced-motion:reduce){.mq .track{animation:none;flex-wrap:wrap;white-space:normal}.mq .track>span:nth-child(2){display:none}.mq .win{-webkit-mask-image:none;mask-image:none}}
 /* ══════════ Menú lateral: riel de íconos (escritorio) y barra inferior (celular) ══════════
@@ -3655,7 +3662,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-171';
+const APP_VERSION = 'v2026.11.30-172';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -5695,12 +5702,24 @@ async function cargarMarquesinas(){
     // Saldo de referencia de farmacia: tarjeta dentro de Rentabilidad (solo los roles que la base entrega)
     const sd = document.getElementById('mq-saldo');
     if(sd){
-      // Todas las notas de farmacia dentro de Rentabilidad (saldo de referencia, efectivo, tarjeta…), una tarjeta por nota
-      sd.innerHTML = L.filter(x => x.ubicacion === 'rent').map(r => {
+      // Notas de farmacia dentro de Rentabilidad (saldo de referencia, efectivo, tarjeta…): una ficha discreta por nota.
+      // La 1a línea del detalle va debajo de la cifra; si hay más líneas, al tocar la ficha se despliegan.
+      const rl = L.filter(x => x.ubicacion === 'rent');
+      sd.innerHTML = rl.length ? '<div class="mq-strip">' + rl.map(r => {
         const num = (r.items[0].match(/\*\*(.+?)\*\*/) || [])[1] || '';
         const ico = r.clave === 'farmacia_saldo' ? '💼' : (r.icono || '💼');
-        return `<div class="mq-saldo"><div class="ic" aria-hidden="true">${esc2(ico)}</div><div><div class="lb">${esc2(r.etiqueta)}</div><div class="nm">${esc2(num)}</div></div><div class="tx">${(r.detalle || '').split('\n').map(mqTxt).join('<br>')}</div></div>`;
-      }).join('');
+        const ls = (r.detalle || '').split('\n').filter(Boolean);
+        const mas = ls.length > 1;
+        return `<${mas ? 'button type="button"' : 'div'} class="mq-chip${mas ? ' more' : ''}" data-k="${esc2(r.clave)}"><div class="ic" aria-hidden="true">${esc2(ico)}</div><div class="bd"><div class="lb">${esc2(r.etiqueta)}</div><div class="nm">${esc2(num)}</div>${ls[0] ? `<div class="sb">${mqTxt(ls[0])}</div>` : ''}</div>${mas ? '<span class="cv" aria-hidden="true">▾</span>' : ''}</${mas ? 'button' : 'div'}>`;
+      }).join('') + '</div><div class="mq-more" id="mq-more" hidden></div>' : '';
+      const mo = sd.querySelector('#mq-more');
+      sd.querySelectorAll('.mq-chip.more').forEach(c => c.addEventListener('click', () => {
+        const r = rl.find(x => x.clave === c.dataset.k), abierto = c.classList.contains('on');
+        sd.querySelectorAll('.mq-chip').forEach(x => x.classList.remove('on'));
+        if(abierto){ mo.hidden = true; return; }
+        c.classList.add('on'); mo.hidden = false;
+        mo.innerHTML = (r.detalle || '').split('\n').filter(Boolean).slice(1).map(mqTxt).join('<br>');
+      }));
     }
     host.innerHTML = L.filter(r => r.ubicacion !== 'rent').map(r => {
       const h = r.items.map(t => `<span class="it">${mqTxt(t)}</span>`).join('');
