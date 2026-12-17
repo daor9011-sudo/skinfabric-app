@@ -2220,6 +2220,11 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 #app-screen-rent .k .ki{position:absolute;top:11px;right:11px;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:rgba(255,255,255,.75);box-shadow:0 1px 3px rgba(11,22,40,.1)}
 #app-screen-rent .k.main{background:radial-gradient(110% 140% at 100% 0%,#2a5fb0 0%,rgba(42,95,176,0) 60%),linear-gradient(135deg,#0B1628,#1B3A6B);border:0}
 #app-screen-rent .k.main .l{color:#fff;opacity:.72}#app-screen-rent .k.main .ki{background:rgba(255,255,255,.14);box-shadow:none}
+/* Tarjeta grande de ventas en Tendencias: versión clara (misma paleta suave que las demás) */
+#app-screen-rent .k.main.hv{background:linear-gradient(135deg,#E6ECFB,#fff 75%);border:1px solid #c6d4f1;color:inherit}
+#app-screen-rent .k.main.hv .l{color:var(--navy2);opacity:.75}#app-screen-rent .k.main.hv .v{color:#1B3A6B}#app-screen-rent .k.main.hv .s{color:var(--g6)}
+#app-screen-rent .k.main.hv .ki{background:rgba(255,255,255,.75);box-shadow:0 1px 3px rgba(11,22,40,.1)}
+#app-screen-rent .k.main.hv .up{background:#DDF5F2;color:#0B6B6B}#app-screen-rent .k.main.hv .dn{background:#FDE4E4;color:#B42323}
 #app-screen-rent .k.dr{background:linear-gradient(135deg,#DCEBFB,#fff 75%);border:1px solid #A9C9F2}#app-screen-rent .k.dr .l{color:#173F82}#app-screen-rent .k.dr .v{color:#173F82}
 #app-screen-rent .k.tl{background:linear-gradient(135deg,#D8F3F2,#fff 75%);border:1px solid #9bdada}#app-screen-rent .k.tl .l{color:#0B6B6B}
 #app-screen-rent .k.wn{background:linear-gradient(135deg,#FEEFC8,#fff 75%);border:1px solid #efd493}#app-screen-rent .k.wn .l{color:#8a5a00}#app-screen-rent .k.wn .v{color:#8a5a00}
@@ -3663,7 +3668,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-173';
+const APP_VERSION = 'v2026.11.30-174';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -14184,7 +14189,7 @@ async function invDescargarPDF(){
     const cF = F.filter(r => cu(r) && r.c != null), cI = cF.reduce((a, r) => a + r.i, 0), cC = cF.reduce((a, r) => a + r.q * r.c, 0), mg = cI - cC, mp = cI ? mg / cI * 100 : null, sinc = nov - cI;
     const d = oc20 > 0 ? pct(nov, oc20) : null, cn = lcMes(CURM), pn = lcMes(PRVM);
     $('tHero').innerHTML = `
-      <div class="k main"><span class="ki">💰</span>${spark(dailyCur(F), '#7DE8E8', 'rgba(125,232,232,.22)')}<div class="l">Ventas de ${cn} (al ${HD})</div><div class="v">${mx(nov)}</div><div class="s">${d == null ? `<span class="up">nuevo</span> sin ventas en ${pn}` : `<span class="${d >= 0 ? 'up' : 'dn'}">${sg(d)}</span> contra el ${cutTxt()} de ${pn} (${mx(oc20)})`}</div></div>
+      <div class="k main hv"><span class="ki">💰</span>${spark(dailyCur(F), '#2f5aa6', 'rgba(47,90,166,.16)')}<div class="l">Ventas de ${cn} (al ${HD})</div><div class="v">${mx(nov)}</div><div class="s">${d == null ? `<span class="up">nuevo</span> sin ventas en ${pn}` : `<span class="${d >= 0 ? 'up' : 'dn'}">${sg(d)}</span> contra el ${cutTxt()} de ${pn} (${mx(oc20)})`}</div></div>
       <div class="k"><span class="ki">📦</span><div class="l">Piezas vendidas</div><div class="v">${q11}</div><div class="s">${dchip(q11, q10)} vs ${mCor(PRVM).toLowerCase()} ${cutTxt()} (${q10} pzas)</div></div>
       <div class="k tl"><span class="ki">🎯</span><div class="l">Peso en la farmacia</div><div class="v">${pc(sh)}</div><div class="s">de las ventas de ${cn} · ${mCor(PRVM).toLowerCase()} ${cutTxt()}: ${pc(sh0)}</div></div>
       <div class="k ${mp == null ? '' : 'wn'}"><span class="ki">📈</span><div class="l">Margen bruto</div><div class="v ${mp == null ? 'nd' : ''}">${mp == null ? 'n/d' : mx(mg)}</div><div class="s">${mp == null ? 'sin costo capturado' : `${pc(mp)} sobre lo costeado${sinc > 0 ? ' · ' + mx(sinc) + ' sin costo' : ''}`}</div></div>`;
