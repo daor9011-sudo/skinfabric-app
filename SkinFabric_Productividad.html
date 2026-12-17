@@ -3655,7 +3655,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-170';
+const APP_VERSION = 'v2026.11.30-171';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -5694,8 +5694,14 @@ async function cargarMarquesinas(){
     const L = (data || []).filter(r => (!r.desde || r.desde <= hoy) && (!r.hasta || r.hasta >= hoy) && (r.roles || []).includes(MI_PERFIL.rol) && (r.items || []).length);
     // Saldo de referencia de farmacia: tarjeta dentro de Rentabilidad (solo los roles que la base entrega)
     const sd = document.getElementById('mq-saldo');
-    if(sd){ const r = L.find(x => x.ubicacion === 'rent'); const num = r ? ((r.items[0].match(/\*\*(.+?)\*\*/) || [])[1] || '') : '';
-      sd.innerHTML = r ? `<div class="mq-saldo"><div class="ic" aria-hidden="true">💼</div><div><div class="lb">${esc2(r.etiqueta)}</div><div class="nm">${esc2(num)}</div></div><div class="tx">${(r.detalle || '').split('\n').map(mqTxt).join('<br>')}</div></div>` : ''; }
+    if(sd){
+      // Todas las notas de farmacia dentro de Rentabilidad (saldo de referencia, efectivo, tarjeta…), una tarjeta por nota
+      sd.innerHTML = L.filter(x => x.ubicacion === 'rent').map(r => {
+        const num = (r.items[0].match(/\*\*(.+?)\*\*/) || [])[1] || '';
+        const ico = r.clave === 'farmacia_saldo' ? '💼' : (r.icono || '💼');
+        return `<div class="mq-saldo"><div class="ic" aria-hidden="true">${esc2(ico)}</div><div><div class="lb">${esc2(r.etiqueta)}</div><div class="nm">${esc2(num)}</div></div><div class="tx">${(r.detalle || '').split('\n').map(mqTxt).join('<br>')}</div></div>`;
+      }).join('');
+    }
     host.innerHTML = L.filter(r => r.ubicacion !== 'rent').map(r => {
       const h = r.items.map(t => `<span class="it">${mqTxt(t)}</span>`).join('');
       const dur = Math.max(30, Math.round(r.items.join(' ').length * 0.36));
