@@ -3668,7 +3668,7 @@ table.cpd-tx tr.sin td{color:var(--g4)} table.cpd-tx tr.sin td.pac{color:var(--g
 // ============================================================
 // Skin Fabric Consultas — cliente Supabase real
 // ============================================================
-const APP_VERSION = 'v2026.11.30-174';
+const APP_VERSION = 'v2026.11.30-175';
 console.log('[SkinFabric] versión', APP_VERSION);
 document.getElementById('app-version-tag').textContent = APP_VERSION;
 
@@ -5698,6 +5698,60 @@ const MQ_DETALLE = {
     <p><span>🔁</span><span><b>Arely:</b> un día sí y un día no.</span></p><p><span>✅</span><span><b>7 de enero:</b> se retoma el horario habitual.</span></p></div>`
 };
 const mqTxt = t => esc2(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+// Efectivo y tarjeta de farmacia (Rentabilidad): se calculan en vivo desde las ventas, del momento cero (7 dic) a hoy.
+const MQ_FARM_DESDE = '2026-12-07';
+async function mqFarmaciaVivo(hoy){
+  const filas = [];
+  for(let a = 0; ; a += 1000){
+    const r = await sb.from('farmacia_ventas').select('id,doctor_id,monto,medio_pago,monto_2,medio_pago_2,monto_3,medio_pago_3').gte('fecha', MQ_FARM_DESDE).lte('fecha', hoy).order('id').range(a, a + 999);
+    if(r.error) throw r.error;
+    filas.push(...(r.data || []));
+    if((r.data || []).length < 1000) break;
+  }
+  const pr = await sb.from('personal').select('id,nombre');
+  const nom = new Map((pr.data || []).map(x => [x.id, x.nombre]));
+  const tipo = m => { m = String(m || '').toLowerCase(); return m === 'efectivo' ? 'ef' : /cr[eé]dito/.test(m) ? 'cr' : /d[eé]bito/.test(m) ? 'db' : m === 'amex' ? 'am' : /pendiente/.test(m) ? 'pe' : null; };
+  const doc = new Map();
+  filas.forEach(v => {
+    const pagos = [[v.medio_pago, Number(v.monto || 0) - Number(v.monto_2 || 0) - Number(v.monto_3 || 0)], [v.medio_pago_2, Number(v.monto_2 || 0)], [v.medio_pago_3, Number(v.monto_3 || 0)]];
+    pagos.forEach(([mp, m]) => {
+      const t = tipo(mp); if(!t || !(m > 0)) return;
+      if(!doc.has(v.doctor_id)) doc.set(v.doctor_id, {ef:0, cr:0, db:0, am:0, pe:0, vEf:new Set(), vTj:new Set()});
+      const d = doc.get(v.doctor_id); d[t] += m;
+      if(t === 'ef') d.vEf.add(v.id); else if(t !== 'pe') d.vTj.add(v.id);
+    });
+  });
+  const corto = id => { const n = String(nom.get(id) || 'Sin asignar').trim().split(/\s+/); return n[n.length - 1]; };
+  const largo = id => { const n = String(nom.get(id) || 'Sin asignar').trim().split(/\s+/); return /^(Dr|Dra)\.$/.test(n[0]) ? n[0] + ' ' + n[n.length - 1] : n[n.length - 1]; };
+  const lista = [...doc.entries()].map(([id, d]) => ({ id, d, tj: d.cr + d.db + d.am }));
+  return { lista, corto, largo };
+}
+function mqFechaCorta(iso){ const [y, m, d] = iso.split('-'); return Number(d) + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(m) - 1]; }
+function mqAplicarFarmacia(L, F, hoy){
+  const rango = MQ_FARM_DESDE.slice(0, 7) === hoy.slice(0, 7) ? `${Number(MQ_FARM_DESDE.slice(8))} al ${mqFechaCorta(hoy)}` : `${mqFechaCorta(MQ_FARM_DESDE)} al ${mqFechaCorta(hoy)}`, corteTxt = mqFechaCorta(hoy);
+  const M = n => '$' + Math.round(n).toLocaleString('es-MX');
+  const por = f => F.lista.map(x => ({ id: x.id, v: f(x) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  L.forEach(r => {
+    if(r.clave === 'farmacia_efectivo'){
+      const e = por(x => x.d.ef), tot = e.reduce((a, x) => a + x.v, 0), pe = por(x => x.d.pe), tpe = pe.reduce((a, x) => a + x.v, 0);
+      r.etiqueta = 'Efectivo de farmacia · ' + rango;
+      r.items = [`Efectivo cobrado desde el ${mqFechaCorta(MQ_FARM_DESDE)} (corte ${corteTxt}) · **${M(tot)}**`];
+      const cnt = F.lista.filter(x => x.d.vEf.size).sort((a, b) => b.d.ef - a.d.ef);
+      r.detalle = [e.map(x => `**${F.corto(x.id)}** ${M(x.v)}`).join(' · '),
+        cnt.map(x => `${F.largo(x.id)}: ${x.d.vEf.size} venta${x.d.vEf.size === 1 ? '' : 's'}`).join(' · ') + '. Cada quien según quién vendió.',
+        tpe > 0 ? `Aparte hay ${M(tpe)} en pago Pendiente: ${pe.map(x => `${M(x.v)} ${F.largo(x.id)}`).join(' y ')}.` : ''].filter(Boolean).join('\n');
+    }else if(r.clave === 'farmacia_tarjeta'){
+      const t = por(x => x.tj), tot = t.reduce((a, x) => a + x.v, 0);
+      const cr = F.lista.reduce((a, x) => a + x.d.cr, 0), db = F.lista.reduce((a, x) => a + x.d.db, 0), am = F.lista.reduce((a, x) => a + x.d.am, 0);
+      r.etiqueta = 'Tarjeta de farmacia · ' + rango;
+      r.items = [`Cobrado con tarjeta desde el ${mqFechaCorta(MQ_FARM_DESDE)} (corte ${corteTxt}) · **${M(tot)}**`];
+      const cnt = F.lista.filter(x => x.d.vTj.size).sort((a, b) => b.tj - a.tj);
+      r.detalle = [t.map(x => `**${F.corto(x.id)}** ${M(x.v)}`).join(' · '),
+        cnt.map(x => `${F.largo(x.id)}: ${x.d.vTj.size} venta${x.d.vTj.size === 1 ? '' : 's'}`).join(' · ') + '. Cada quien según quién vendió.',
+        `Por medio: crédito ${M(cr)} · débito ${M(db)} · Amex ${M(am)}.`].join('\n');
+    }
+  });
+}
 async function cargarMarquesinas(){
   const host = document.getElementById('mq-host'); if(!host || !MI_PERFIL) return;
   try{
@@ -5705,6 +5759,10 @@ async function cargarMarquesinas(){
     if(error) throw error;
     const hoy = isoLocal(new Date());
     const L = (data || []).filter(r => (!r.desde || r.desde <= hoy) && (!r.hasta || r.hasta >= hoy) && (r.roles || []).includes(MI_PERFIL.rol) && (r.items || []).length);
+    // Efectivo y tarjeta de farmacia: cifras en vivo (si falla el cálculo se queda el texto guardado en la base)
+    if(L.some(r => r.clave === 'farmacia_efectivo' || r.clave === 'farmacia_tarjeta')){
+      try{ mqAplicarFarmacia(L, await mqFarmaciaVivo(hoy), hoy); }catch(e){ console.error('[SkinFabric] Marquesinas de farmacia en vivo:', e); }
+    }
     // Saldo de referencia de farmacia: tarjeta dentro de Rentabilidad (solo los roles que la base entrega)
     const sd = document.getElementById('mq-saldo');
     if(sd){
@@ -14708,6 +14766,7 @@ async function invDescargarPDF(){
   async function rentCargar(){
     if(!(MI_PERFIL?.rol === 'admin' || MI_PERFIL?.permisos?.puede_ver_rentabilidad === true) || BUSY) return;
     BUSY = true;
+    cargarMarquesinas();
     if(!LOADED) $('stamp').textContent = 'Cargando datos…';
     try{
       const selP = [...TF.prods].map(i => PRODS[i] && PRODS[i][3]).filter(Boolean);   // los filtros sobreviven a la recarga
